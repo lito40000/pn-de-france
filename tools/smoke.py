@@ -8,7 +8,7 @@ os.makedirs("shots", exist_ok=True)
 errors = []
 
 with sync_playwright() as p:
-    b = p.chromium.launch(channel="chrome")
+    b = p.chromium.launch(channel="chrome", args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     ctx = b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True,
                         geolocation={"latitude": 43.49, "longitude": -0.90}, permissions=["geolocation"])
     pg = ctx.new_page()
@@ -24,16 +24,30 @@ with sync_playwright() as p:
     pg.screenshot(path="shots/2-zoom.png")
     pt = pg.evaluate("(() => { const q = map.latLngToContainerPoint([43.484345, -0.770137]); return [q.x, q.y]; })()")
     pg.mouse.click(pt[0], pt[1])
+    gl_ok = pg.evaluate("!!(window.maplibregl)")
+    print("maplibre loaded:", gl_ok)
     pg.wait_for_timeout(1200)
     opened = pg.evaluate("document.getElementById('sheet').classList.contains('open')")
     title = pg.evaluate("document.getElementById('t').textContent")
     pg.screenshot(path="shots/3-tap.png")
 
-    # Search a national point
+    # Search by line number + PN
     pg.evaluate("closeSheet()")
-    pg.fill("#q", "PN 96")
+    pg.fill("#q", "650000 PN 283")
     pg.wait_for_timeout(800)
     pg.screenshot(path="shots/4-search.png")
+    found = pg.evaluate("document.querySelectorAll('#results button').length")
+    print("results for '650000 PN 283':", found)
+    pg.fill("#q", "")
+    pg.evaluate("document.getElementById('results').style.display='none'")
+
+    # Town names readability
+    pg.evaluate("map.setView([43.50, -0.85], 11, {animate:false})")
+    pg.wait_for_timeout(6000)
+    pg.screenshot(path="shots/5-towns.png")
+    pg.evaluate("map.setView([43.4843, -0.7701], 16, {animate:false})")
+    pg.wait_for_timeout(6000)
+    pg.screenshot(path="shots/6-streets.png")
     n = pg.evaluate("PN.length")
     b.close()
 

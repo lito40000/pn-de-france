@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>PN de France</title>
 <link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
 
 <style>
 /* ---- Leaflet essentials (hand-inlined) ---- */
@@ -105,7 +106,6 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .box .btn{margin-top:10px;padding:10px 16px;border-radius:12px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .leaflet-tile{visibility:inherit}.leaflet-tile-pane{z-index:200}.leaflet-tile-container{pointer-events:none}.leaflet-tile{user-select:none;-webkit-user-drag:none;border:0;max-width:none!important;max-height:none!important}.leaflet-fade-anim .leaflet-tile{will-change:opacity}.leaflet-fade-anim .leaflet-tile-loaded{opacity:1}
 .me{width:18px;height:18px;border-radius:50%;background:#2b8cff;border:3px solid #fff;box-shadow:0 0 0 8px #2b8cff33}
-.base-0{filter:contrast(1.08) saturate(1.1)}
 #map{background:#e9e5dc!important}
 .lbl{position:absolute;left:12px;top:-11px;white-space:nowrap;font:700 12px/1 Inter,system-ui,sans-serif;color:#1b1b1b;background:#fff;border:1.5px solid #ff5a4e;border-radius:7px;padding:4px 6px;box-shadow:0 2px 6px #0004;pointer-events:none}
 .lbl.poi{border-color:#2b7de9;color:#123}
@@ -133,7 +133,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
   <button id="home" aria-label="Toute la France"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 <div class="count" id="count">Chargement…</div>
-<div class="credit">Fond © Esri, HERE, Garmin, OSM</div>
+<div class="credit">© OpenFreeMap © OpenStreetMap · Esri</div>
 
 <div class="sheet" id="sheet"><div class="in">
   <div class="grab"></div>
@@ -163,6 +163,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 
 <script src="lib/leaflet.js"></script>
 <script src="lib/leaflet.markercluster.js"></script>
+<script src="lib/maplibre-gl.js"></script>
+<script src="lib/leaflet-maplibre-gl.js"></script>
 <script src="pn.js"></script>
 <script>
 
@@ -186,13 +188,15 @@ function parseName(n){
   return {title:'PN ' + m[5], ligne:m[1], voie:m[2], pk:m[3] + '+' + m[4]};
 }
 function parseZone(z){
-  const [name, desc, la, lo] = z;
+  const [name, desc, la, lo, line, voie] = z;
   const isPN = /\bPN\s+\d+/i.test(name) || /^\d+$/.test(name);
   const mk = desc.match(/PK\s*(\d+)(?:[.,](\d+))?/i);
   const pk = mk ? mk[1] + (mk[2] ? '+' + mk[2].padEnd(3, '0') : '') : '—';
   const note = desc.replace(/^PK\s*[\d.,]+\s*/i, '').replace(/^\(\s*|\s*\)$/g, '').trim();
-  return {title:/^\d+$/.test(name) ? 'PN ' + name : name, ligne:'—', voie:'—', pk, note,
-    kind:isPN ? 'zpn' : 'poi', name, lat:la / 1e5, lon:lo / 1e5, key:norm(name + ' ' + desc)};
+  const title = /^\d+$/.test(name) ? 'PN ' + name : name;
+  return {title, ligne:line || '—', voie:voie || '—', pk, note,
+    kind:isPN ? 'zpn' : 'poi', name, lat:la / 1e5, lon:lo / 1e5,
+    key:norm(title + ' ' + desc + ' ' + (line || '') + ' ' + (line && voie ? line + '-' + voie : '') + ' ' + pk + ' ' + pk.replace('+', '.'))};
 }
 
 function drawPoints(){
@@ -240,9 +244,9 @@ function updateLabels(){
 function openSheet(i){
   const p = PN[i]; selected = i; openedAt = Date.now();
   $('t').textContent = p.title;
-  $('st').textContent = p.kind === 'pn' ? 'Ligne ' + p.ligne + ' · PK ' + p.pk : (p.pk !== '—' ? 'PK ' + p.pk : (p.kind === 'poi' ? 'Point d\'intérêt' : 'Passage à niveau'));
+  $('st').textContent = [p.ligne !== '—' ? 'Ligne ' + p.ligne : '', p.pk !== '—' ? 'PK ' + p.pk : '', p.kind === 'poi' ? 'Point d\'intérêt' : ''].filter(Boolean).join(' · ') || 'Passage à niveau';
   $('note').textContent = p.note || ''; $('note').style.display = p.note ? 'block' : 'none';
-  $('meta').style.display = p.kind === 'pn' ? '' : 'none';
+  $('meta').style.display = (p.ligne !== '—' || p.pk !== '—') ? '' : 'none';
   $('mLigne').textContent = p.ligne; $('mVoie').textContent = p.voie; $('mPk').textContent = p.pk;
   const ll = p.lat.toFixed(5) + ',' + p.lon.toFixed(5);
   $('cc').textContent = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
@@ -291,7 +295,7 @@ function search(){
     if(wantPN && norm(p.title) !== 'pn ' + wantPN[1]) continue;
     if(toks.every(t => p.key.includes(t))) out.push(i);
   }
-  box.innerHTML = out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + (PN[i].kind === 'pn' ? 'Ligne ' + PN[i].ligne + ' · voie ' + PN[i].voie + ' · PK ' + PN[i].pk : (PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '') + (PN[i].kind === 'poi' ? ' · point d\'intérêt' : ' · précis')) + '</span></div></button>').join('')
+  box.innerHTML = out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + [PN[i].ligne !== '—' ? 'Ligne ' + PN[i].ligne : '', PN[i].voie !== '—' ? 'voie ' + PN[i].voie : '', PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '', PN[i].kind === 'poi' ? 'point d\'intérêt' : ''].filter(Boolean).join(' · ') + '</span></div></button>').join('')
     : '<div class="empty">Aucun passage à niveau trouvé</div>';
   box.querySelectorAll('button').forEach(b => b.onclick = () => goTo(+b.dataset.i));
   box.style.display = 'block';
@@ -300,28 +304,65 @@ function search(){
 /* data */
 function useData(d){
   const n = d.pn.n, la = d.pn.la, lo = d.pn.lo;
-  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name); return p; });
+  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name + ' ' + p.pk.replace('+', '.')); return p; });
   if(d.z) PN = PN.concat(d.z.map(parseZone));
   drawPoints();
   $('overlay').classList.add('hide');
 }
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const OFM = 'https://tiles.openfreemap.org/styles/';
 const BASES = [
-  {name:'Plan', layers:[[ 'World_Street_Map', 19 ]]},
-  {name:'Satellite', layers:[[ 'World_Imagery', 19 ], [ 'Reference/World_Boundaries_and_Places', 19 ], [ 'Reference/World_Transportation', 19 ]]},
-  {name:'Sombre', layers:[[ 'Canvas/World_Dark_Gray_Base', 16 ], [ 'Canvas/World_Dark_Gray_Reference', 16 ]]}
+  {name:'Plan', gl:'liberty'},
+  {name:'Satellite', raster:['World_Imagery', 'Reference/World_Boundaries_and_Places', 'Reference/World_Transportation']},
+  {name:'Clair', gl:'positron'},
+  {name:'Sombre', gl:'dark'}
 ];
-let baseIdx = 0, baseGroup = null;
+const LABEL_SCALE = 1.35;
+function scaleSize(v){
+  if(typeof v === 'number') return Math.round(v * LABEL_SCALE * 10) / 10;
+  if(Array.isArray(v) && (v[0] === 'interpolate' || v[0] === 'step')){
+    const out = v.slice(); const start = v[0] === 'interpolate' ? 4 : 3;
+    if(v[0] === 'step') out[2] = scaleSize(v[2]);
+    for(let k = start; k < out.length; k += 2) out[k] = scaleSize(out[k]);
+    return out;
+  }
+  if(v && v.stops) return Object.assign({}, v, {stops:v.stops.map(([z, x]) => [z, scaleSize(x)])});
+  return v;
+}
+function boostLabels(gl, dark){
+  for(const l of gl.getStyle().layers){
+    if(l.type !== 'symbol' || !l.layout || l.layout['text-size'] === undefined) continue;
+    if(!/label|place|name|water|highway|road/i.test(l.id)) continue;
+    try {
+      gl.setLayoutProperty(l.id, 'text-size', scaleSize(l.layout['text-size']));
+      if(/label_(city|town|village|other|state)|place_/.test(l.id)){
+        gl.setPaintProperty(l.id, 'text-halo-width', 2);
+        gl.setPaintProperty(l.id, 'text-halo-color', dark ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.95)');
+      }
+    } catch(e){}
+  }
+}
+let baseIdx = 0, baseLayer = null;
 function setBase(i){
   baseIdx = i;
-  if(baseGroup) map.removeLayer(baseGroup);
-  baseGroup = L.layerGroup(BASES[i].layers.map(([svc, nz]) =>
-    L.tileLayer(ESRI + svc + '/MapServer/tile/{z}/{y}/{x}', {tileSize:512, zoomOffset:-1, maxNativeZoom:nz + 1, maxZoom:19, className:'base-' + i}))).addTo(map);
-  $('layer').title = BASES[i].name;
-  try { localStorage.setItem('base2', i); } catch(e){}
+  if(baseLayer) map.removeLayer(baseLayer);
+  const b = BASES[i];
+  if(b.gl && L.maplibreGL){
+    baseLayer = L.maplibreGL({style:OFM + b.gl, attributionControl:false});
+    baseLayer.addTo(map);
+    const gl = baseLayer.getMaplibreMap();
+    const done = () => boostLabels(gl, b.gl === 'dark');
+    if(gl.isStyleLoaded()) done(); else gl.once('styledata', () => setTimeout(done, 0));
+  } else {
+    const list = b.raster || ['World_Street_Map'];
+    baseLayer = L.layerGroup(list.map(svc => L.tileLayer(ESRI + svc + '/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom:19, maxZoom:19, detectRetina:false}))).addTo(map);
+  }
+  map.getPane('overlayPane').style.zIndex = 450;
+  $('layer').title = b.name;
+  try { localStorage.setItem('base3', i); } catch(e){}
 }
 function loadBase(){
-  let i = 0; try { i = +(localStorage.getItem('base2') || 0) % BASES.length; } catch(e){}
+  let i = 0; try { i = +(localStorage.getItem('base3') || 0) % BASES.length; } catch(e){}
   setBase(i);
   $('layer').onclick = () => { setBase((baseIdx + 1) % BASES.length); $('count').textContent = 'Fond : ' + BASES[baseIdx].name; };
 }
