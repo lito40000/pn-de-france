@@ -14,6 +14,7 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.goto(page_url)
+    pg.wait_for_selector("#intro.play", timeout=15000)
     for ms, name in ((450, "0a-intro"), (1300, "0b-intro"), (1000, "0c-intro"), (1200, "0d-intro")):
         pg.wait_for_timeout(ms)
         pg.screenshot(path=f"shots/{name}.png")

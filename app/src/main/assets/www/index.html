@@ -117,16 +117,21 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 #intro.out{opacity:0;pointer-events:none}
 #intro svg{width:100%;height:100%;display:block}
 #intro .skip{position:absolute;right:16px;bottom:calc(18px + var(--safe-b));color:#ffffffb0;font-size:13px;letter-spacing:.3px}
-.i-train{animation:iTrain 2.1s cubic-bezier(.45,.05,.55,.95) .85s both}
+.i-train{transform:translateX(-1150px)}
+#intro.play .i-train{animation:iTrain 2.1s cubic-bezier(.45,.05,.55,.95) .85s both}
 @keyframes iTrain{from{transform:translateX(-1150px)}to{transform:translateX(560px)}}
-.i-arm{transform-box:view-box;transform-origin:332px 640px;animation:iArm 3.6s ease-in-out both}
+.i-arm{transform-box:view-box;transform-origin:332px 640px;transform:rotate(88deg)}
+#intro.play .i-arm{animation:iArm 3.6s ease-in-out both}
 @keyframes iArm{0%{transform:rotate(88deg)}22%{transform:rotate(0deg)}78%{transform:rotate(0deg)}100%{transform:rotate(88deg)}}
-.i-l1{animation:iBlink .5s steps(1) 0s 6 both}
-.i-l2{animation:iBlink .5s steps(1) .25s 6 both}
+.i-l1,.i-l2{opacity:.12}
+#intro.play .i-l1{animation:iBlink .5s steps(1) 0s 6 both}
+#intro.play .i-l2{animation:iBlink .5s steps(1) .25s 6 both}
 @keyframes iBlink{0%{opacity:1}50%{opacity:.12}}
-.i-title{opacity:0;animation:iTitle .8s ease 3.1s both}
+.i-title{opacity:0}
+#intro.play .i-title{animation:iTitle .8s ease 3.1s both}
 @keyframes iTitle{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.i-wheel{transform-box:fill-box;transform-origin:center;animation:iSpin .25s linear infinite}
+.i-wheel{transform-box:fill-box;transform-origin:center}
+#intro.play .i-wheel{animation:iSpin .25s linear infinite}
 @keyframes iSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
@@ -370,6 +375,7 @@ function useData(d){
   if(d.z) PN = PN.concat(d.z.map(parseZone));
   drawPoints();
   $('overlay').classList.add('hide');
+  if(window.startIntro) setTimeout(window.startIntro, 150);
 }
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const OFM = 'https://tiles.openfreemap.org/styles/';
@@ -476,7 +482,13 @@ window.closeSheetIfOpen = () => { if($('sheet').classList.contains('open')){ clo
   if(seen || /[?&]nointro/.test(location.search)){ el.remove(); return; }
   const end = () => { if(!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 550); };
   el.addEventListener('click', end);
-  setTimeout(end, 4300);
+  let started = false;
+  // the scene starts once the map is built, so the heavy loading does not make it stutter
+  window.startIntro = () => {
+    if(started || !el.isConnected) return; started = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('play'); setTimeout(end, 4300); }));
+  };
+  setTimeout(window.startIntro, 2500);
 })();
 initMap();
 loadBase();
