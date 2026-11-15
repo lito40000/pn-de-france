@@ -247,20 +247,25 @@ for z in zone:
 grid = {}
 for o in kept:
     grid.setdefault((round(o["lat"], 2), round(o["lon"], 2)), []).append(o)
-added = 0
+added = skipped_near = close = 0
 for x in sncf:
     if x["used"]:
         continue
     cell = (round(x["lat"], 2), round(x["lon"], 2))
     near = [o for dl in (-0.01, 0, 0.01) for dn in (-0.01, 0, 0.01)
             for o in grid.get((round(cell[0] + dl, 2), round(cell[1] + dn, 2)), [])]
-    if any(km(x, z) < 0.15 for z in zone) or any(km(x, o) < 0.05 for o in near):
+    dmin = min([km(x, o) for o in near] + [km(x, z) for z in zone if abs(z["lat"] - x["lat"]) < 0.02] + [99])
+    if dmin < 0.15:
+        skipped_near += 1
         continue
+    if dmin < 1:
+        close += 1
     k = pn_num(x["lab"]) or x["lab"]
     kept.append({"n": f"{x['line']} {x['pks']} PN {k}", "lat": x["lat"], "lon": x["lon"], "line": x["line"],
                  "cls": x["cls"], "obs": x["obs"], "com": x["com"], "src": 1})
     added += 1
-print(added, "PN ajoutés depuis les données SNCF")
+print(added, "PN ajoutés depuis les données SNCF", f"({close} à moins d'1 km d'un point existant ;",
+      skipped_near, "ignorés car déjà présents à moins de 150 m)")
 communes = sorted({o.get("com", "") for o in kept + zone} - {""})
 cidx = {c: i + 1 for i, c in enumerate(communes)}
 data = {
