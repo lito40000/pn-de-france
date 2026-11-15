@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -21,6 +22,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private GeolocationPermissions.Callback pendingGeo;
     private String pendingOrigin;
+    private TileCache cache;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -37,10 +39,20 @@ public class MainActivity extends Activity {
         s.setAllowFileAccessFromFileURLs(true);
         s.setTextZoom(100);
 
+        cache = new TileCache(this);
+        web.addJavascriptInterface(cache, "PNCache");
+
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 return handle(req.getUrl());
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                String url = req.getUrl().toString();
+                if ("GET".equals(req.getMethod()) && TileCache.handles(url)) return cache.intercept(url);
+                return null;
             }
         });
         web.setWebChromeClient(new WebChromeClient() {

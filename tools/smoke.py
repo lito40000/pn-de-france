@@ -49,6 +49,28 @@ with sync_playwright() as p:
     pg.screenshot(path="shots/3-tap.png")
     print("650000 count:", pg.evaluate("PN.filter(p => p.ligne === '650000').length"), "| sncf added:", pg.evaluate("PN.filter(p => p.sncf).length"))
 
+    # Favourite + note on PN 286 (sheet currently open from the previous taps)
+    pg.click("#favBtn"); pg.wait_for_timeout(200)
+    pg.fill("#myNote", "portail code 1234"); pg.wait_for_timeout(700)
+    print("favori:", pg.evaluate("[document.getElementById('favBtn').textContent, localStorage.getItem('fav')]"))
+    pg.evaluate("closeSheet()")
+    pg.fill("#q", "portail"); pg.wait_for_timeout(700)
+    print("recherche dans les notes:", pg.evaluate("[...document.querySelectorAll('#results button b')].map(b => b.textContent)"))
+    pg.fill("#q", ""); pg.evaluate("document.getElementById('results').style.display='none'")
+    pg.click("#openMenu"); pg.wait_for_timeout(300); pg.click("#mFav"); pg.wait_for_timeout(400)
+    pg.screenshot(path="shots/14-favoris.png")
+    pg.evaluate("closeSheetIfOpen()")
+    # Nearest PN (test position near Puyoo)
+    pg.click("#nearBtn"); pg.wait_for_timeout(4000)
+    print("PN proches:", pg.evaluate("[...document.querySelectorAll('#nearList button')].slice(0,3).map(b => b.innerText.replace(/\\n/g,' '))"))
+    pg.screenshot(path="shots/15-proches.png")
+    pg.evaluate("closeSheetIfOpen()")
+    # Offline panel
+    pg.click("#openMenu"); pg.wait_for_timeout(300); pg.click("#mOff"); pg.wait_for_timeout(500)
+    print("hors connexion:", pg.evaluate("document.getElementById('offSectorEst').textContent"))
+    pg.screenshot(path="shots/16-horsligne.png")
+    pg.evaluate("closeSheetIfOpen()")
+
     # Search by line number + PN
     pg.evaluate("closeSheet()")
     pg.fill("#q", "650000 PN 283")

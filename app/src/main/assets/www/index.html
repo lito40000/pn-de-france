@@ -142,6 +142,16 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .plist .sec.sub{margin-left:18px}
 .plist .sec b{display:block;font-size:16px}.plist .sec span{display:block;color:var(--muted);font-size:13px;margin-top:3px}
 .sech{margin:10px 2px 0;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+.x.star{margin-left:auto;font-size:20px;color:#ffcc33}.x.star.on{background:#4a3a10}
+.hd .x.star + .x{margin-left:6px}
+.mynote{margin-top:12px}.mynote small{display:block;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.mynote textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:#0f1922;color:var(--ink);font:inherit;font-size:14px;padding:8px 10px;resize:vertical}
+.opt{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:14px;padding:4px 2px}.opt input{width:20px;height:20px}
+.prog{display:grid;gap:8px}.prog .bar{height:10px;border-radius:5px;background:#22323f;overflow:hidden}.prog .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.prog span{color:var(--muted);font-size:13px}
+.cacheinfo{display:grid;gap:8px;margin-top:8px;color:var(--muted);font-size:13px}
+.dist{margin-left:auto;text-align:right;font-weight:700;white-space:nowrap}.dist small{display:block;font-weight:500;color:var(--muted)}
+.arrow{display:inline-block;transition:transform .2s}
 .warn{margin:12px 14px 4px;padding:12px;border-radius:12px;background:#3a2a0e;border:1px solid #7a5a1c;color:#ffd79a;font-size:14px;line-height:1.4}
 #vmap{flex:1;background:#fff}
 .credit{position:absolute;z-index:900;right:66px;bottom:calc(6px + var(--safe-b));font-size:10px;color:#5d7282}
@@ -233,11 +243,30 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 
 <div class="panel" id="menu"><div class="phead"><b>Sections</b><button class="x" data-close="menu">✕</button></div>
   <div class="plist">
+    <button id="mFav" class="sec"><i>⭐</i><div><b>Mes favoris</b><span id="favCount">PN favoris et notes perso</span></div></button>
+    <button id="mOff" class="sec"><i>📥</i><div><b>Carte hors connexion</b><span>Télécharger la carte de ton secteur</span></div></button>
     <button id="mS11" class="sec"><i>📄</i><div><b>Schémas S11 non mis à jour</b><span>Puyoo – Mousserolles · Nay – Lacq · Ligne 650 000</span></div></button>
     <a class="sec" href="https://app.greenway.care/card-authenticated/card-credentials" target="_blank" rel="noopener"><i>⚡</i><div><b>Carte Greenway</b><span>Ouvre ta carte de recharge Greenway (connexion à ton compte)</span></div></a>
     <div class="sech">Planning</div>
     <a class="sec sub" href="https://sncf.sharepoint.com/:x:/r/sites/INFRAPOLEAQUITAINE-UTM/CAT%20PUYOO/planning%202026.xlsx?d=w47a50dfbbcbb48b1982e66edc9d7b281&csf=1&web=1&e=40dLgP" target="_blank" rel="noopener"><i>📅</i><div><b>Planning 2026</b><span>CAT Puyoo · Excel SharePoint SNCF</span></div></a>
     <a class="sec sub" href="https://sncf.sharepoint.com/:x:/r/sites/INFRAPOLEAQUITAINE-UTM/CAT%20PUYOO/planning%202027.xlsx?d=w9e1e92f44ce84a29b5facf0535b0759c&csf=1&web=1&e=kpKu7H" target="_blank" rel="noopener"><i>📅</i><div><b>Planning 2027</b><span>CAT Puyoo · Excel SharePoint SNCF</span></div></a>
+  </div></div>
+
+<div class="panel" id="favs"><div class="phead"><b>Mes favoris</b><button class="x" data-close="favs">✕</button></div>
+  <div class="plist" id="favList"></div></div>
+
+<div class="panel" id="near"><div class="phead"><b>PN les plus proches</b><button class="x" data-close="near">✕</button></div>
+  <div class="warn" id="nearMsg" style="display:none"></div>
+  <div class="plist" id="nearList"></div></div>
+
+<div class="panel" id="offline"><div class="phead"><b>Carte hors connexion</b><button class="x" data-close="offline">✕</button></div>
+  <div class="plist">
+    <div class="warn" style="margin:0;background:#10283a;border-color:#245a80;color:#cfe6ff">Télécharge la carte une fois avec du réseau (de préférence en Wi-Fi) : elle s'affichera ensuite même sans connexion. Les PN, fiches et schémas S11 marchent déjà hors connexion. Les fonds « Plan », « Clair » et « Sombre » sont concernés, pas « Satellite ».</div>
+    <label class="opt"><input type="checkbox" id="offDetail"> Version détaillée (rues jusqu'au plus près, environ 4 fois plus lourde)</label>
+    <button class="sec" id="offSector"><i>🗺️</i><div><b>Mon secteur : Landes + Pyrénées-Atlantiques</b><span id="offSectorEst"></span></div></button>
+    <button class="sec" id="offView"><i>🔲</i><div><b>Zone affichée à l'écran</b><span id="offViewEst">Ferme ce panneau, cadre la zone voulue puis reviens ici</span></div></button>
+    <div id="offProg" class="prog" style="display:none"><div class="bar"><i id="offBar"></i></div><span id="offTxt"></span><button class="sec" id="offStop" style="justify-content:center">Arrêter</button></div>
+    <div class="cacheinfo"><span id="offSize">—</span><button class="sec" id="offClear" style="justify-content:center;padding:10px">Supprimer la carte enregistrée</button></div>
   </div></div>
 
 <div class="panel" id="docs"><div class="phead"><b>Schémas S11</b><button class="x" data-close="docs">✕</button></div>
@@ -250,6 +279,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
   <button id="zin" aria-label="Zoom avant">+</button>
   <button id="zout" aria-label="Zoom arrière">−</button>
   <button id="loc" aria-label="Ma position"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button id="nearBtn" aria-label="PN les plus proches"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/><path d="M19 4l2-2M21 7h-2M17 3V1"/></svg></button>
   <button id="lblBtn" aria-label="Afficher / masquer les noms des PN"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5h11v2M8.5 5v13M6.5 18h4"/><path d="M14 12v-1.5h7V12M17.5 10.5V18M16 18h3"/></svg></button>
   <button id="layer" aria-label="Changer de fond"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
   <button id="home" aria-label="Toute la France"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -262,6 +292,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
   <div class="hd">
     <div class="badge"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff5a4e" stroke-width="2" stroke-linecap="round"><path d="M4 21 20 5M4 5l16 16"/><circle cx="12" cy="13" r="0"/></svg></div>
     <div><h2 id="t"></h2><p id="st"></p></div>
+    <button class="x star" id="favBtn" aria-label="Favori">☆</button>
     <button class="x" id="close" aria-label="Fermer">✕</button>
   </div>
   <div class="nav">
@@ -273,6 +304,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>Autre GPS</a>
   </div>
   <div class="views"><a id="vSV" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M9.5 9h5l1 6h-2l-.5 6h-3l-.5-6h-2z"/></svg>Street View</a><a id="vMP" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>Mapillary</a></div>
+  <div class="mynote"><small>Mes notes</small><textarea id="myNote" rows="2" placeholder="Accès, portail, où se garer… (enregistré sur ce téléphone)"></textarea></div>
   <p class="note" id="note"></p>
   <div class="meta" id="meta">
     <div><small>Ligne</small><b id="mLigne"></b></div>
@@ -363,6 +395,7 @@ function drawPoints(){
   cluster.on('click', e => { if(e.layer && e.layer._pnIdx != null){ if(e.originalEvent) L.DomEvent.stop(e.originalEvent); openSheet(e.layer._pnIdx); } });
   cluster.addLayers(markers);
   map.addLayer(cluster);
+  markers.forEach((m, i) => { const f = favOf(PN[i]); if(f && f.f) styleMarker(i); });
   let lblT; const lblLater = () => { clearTimeout(lblT); lblT = setTimeout(updateLabels, 120); };
   map.on('moveend zoomend', lblLater);
   cluster.on('animationend', lblLater);
@@ -392,7 +425,7 @@ function updateLabels(){
     if(!b.contains([p.lat, p.lon]) || (lineFilter && p.ligne !== lineFilter)) continue;
     if(markers[i] && !map.hasLayer(markers[i])) continue;  // still inside a cluster
     items.push(L.marker([p.lat, p.lon], {interactive:false, keyboard:false,
-      icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="lbl' + size + (p.kind === 'poi' ? ' poi' : '') + '">' + esc(p.title) + (p.ligne !== '—' ? ' <span>' + p.ligne + (showPk && p.pk !== '—' ? ' · PK ' + p.pk : '') + '</span>' : (showPk && p.pk !== '—' ? ' <span>PK ' + p.pk + '</span>' : '')) + '</div>'})}));
+      icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="lbl' + size + (p.kind === 'poi' ? ' poi' : '') + '">' + (favOf(p) && favOf(p).f ? '★ ' : '') + esc(p.title) + (p.ligne !== '—' ? ' <span>' + p.ligne + (showPk && p.pk !== '—' ? ' · PK ' + p.pk : '') + '</span>' : (showPk && p.pk !== '—' ? ' <span>PK ' + p.pk + '</span>' : '')) + '</div>'})}));
   }
   labelLayer = L.layerGroup(items).addTo(map);
 }
@@ -415,6 +448,7 @@ function openSheet(i){
   $('vSV').href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + ll;
   $('vMP').href = 'https://www.mapillary.com/app/?lat=' + p.lat.toFixed(6) + '&lng=' + p.lon.toFixed(6) + '&z=17';
   $('copy').textContent = 'Copier';
+  showFavState(p);
   $('sheet').classList.add('open');
   const sh = $('sheet').firstElementChild.offsetHeight;
   $('ctrls').style.bottom = 'calc(' + (sh + 36) + 'px + var(--safe-b))';
@@ -459,7 +493,8 @@ function search(force){
     const p = PN[i];
     if(lineFilter && p.ligne !== lineFilter) continue;
     if(wantPN){ const t = norm(p.title).match(/^pn\s+(\S+)/); if(!t || t[1] !== wantPN[1]) continue; }
-    if(toks.every(t => p.key.includes(t))) out.push(i);
+    const fn = favOf(p); const key = fn && fn.note ? p.key + ' ' + norm(fn.note) : p.key;
+    if(toks.every(t => key.includes(t))) out.push(i);
   }
   if(lineFilter) out.sort((a, b) => pkNum(PN[a]) - pkNum(PN[b]));
   const head = lineFilter ? '<div class="empty" style="padding:10px 14px">Ligne ' + lineFilter + ' · ' + out.length + ' résultat' + (out.length > 1 ? 's' : '') + ' (tri par PK)</div>' : '';
@@ -544,6 +579,155 @@ $('lblBtn').onclick = toggleLabels;
 $('lblBtn').classList.toggle('off', !labelsOn);
 $('openMenu').onclick = () => $('menu').classList.add('open');
 $('mS11').onclick = () => { $('menu').classList.remove('open'); openDocs(); };
+
+
+/* ---- favourites & personal notes (stored on this phone) ---- */
+let FAV = {}; try { FAV = JSON.parse(localStorage.getItem('fav') || '{}'); } catch(e){ FAV = {}; }
+const favId = p => p.kind === 'poi' ? 'poi|' + p.title + '|' + p.lat.toFixed(3) + ',' + p.lon.toFixed(3) : p.ligne + '|' + p.title + '|' + String(p.pk).replace('≈ ', '');
+const favOf = p => FAV[favId(p)] || null;
+function saveFav(){ try { localStorage.setItem('fav', JSON.stringify(FAV)); } catch(e){} updateFavCount(); }
+function updateFavCount(){ const n = Object.values(FAV).filter(f => f.f).length, m = Object.values(FAV).filter(f => f.note).length; $('favCount').textContent = n + ' favori' + (n > 1 ? 's' : '') + ' · ' + m + ' note' + (m > 1 ? 's' : ''); }
+function styleMarker(i){
+  const p = PN[i], m = markers[i]; if(!m) return;
+  const f = favOf(p);
+  m.setStyle(f && f.f ? {color:'#ffcc33', weight:4} : {color:'#fff', weight:2.5});
+}
+$('favBtn').onclick = () => {
+  if(selected == null) return;
+  const p = PN[selected], id = favId(p), f = FAV[id] || {};
+  f.f = !f.f; f.t = p.title; f.l = p.ligne;
+  if(!f.f && !f.note) delete FAV[id]; else FAV[id] = f;
+  saveFav(); styleMarker(selected); showFavState(p); updateLabels();
+};
+let noteT;
+$('myNote').addEventListener('input', () => {
+  if(selected == null) return;
+  clearTimeout(noteT);
+  noteT = setTimeout(() => {
+    const p = PN[selected], id = favId(p), f = FAV[id] || {};
+    f.note = $('myNote').value.trim(); f.t = p.title; f.l = p.ligne;
+    if(!f.f && !f.note) delete FAV[id]; else FAV[id] = f;
+    saveFav();
+  }, 400);
+});
+function showFavState(p){
+  const f = favOf(p);
+  $('favBtn').textContent = f && f.f ? '★' : '☆';
+  $('favBtn').classList.toggle('on', !!(f && f.f));
+  $('myNote').value = f && f.note ? f.note : '';
+}
+function openFavs(){
+  const items = [];
+  PN.forEach((p, i) => { const f = favOf(p); if(f) items.push([i, f]); });
+  items.sort((a, b) => (b[1].f ? 1 : 0) - (a[1].f ? 1 : 0) || a[1].t.localeCompare(b[1].t, 'fr', {numeric:true}));
+  $('favList').innerHTML = items.length ? items.map(([i, f]) => '<button data-i="' + i + '"><b>' + (f.f ? '★ ' : '📝 ') + PN[i].title + '</b><span>' + [PN[i].ligne !== '—' ? 'Ligne ' + PN[i].ligne : '', PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '', PN[i].com].filter(Boolean).join(' · ') + (f.note ? '<br>« ' + f.note.replace(/&/g,'&amp;').replace(/</g,'&lt;') + ' »' : '') + '</span></button>').join('')
+    : '<div class="empty">Aucun favori pour l\'instant. Ouvre un PN et touche l\'étoile ☆, ou écris une note.</div>';
+  $('favList').querySelectorAll('button').forEach(b => b.onclick = () => { $('favs').classList.remove('open'); goTo(+b.dataset.i); });
+  $('favs').classList.add('open');
+}
+$('mFav').onclick = () => { $('menu').classList.remove('open'); openFavs(); };
+
+/* ---- nearest PN ---- */
+function distKm(a, b, c, d){ const R = 6371, t = Math.PI / 180, x = (d - b) * t * Math.cos((a + c) / 2 * t), y = (c - a) * t; return Math.hypot(x, y) * R; }
+function bearing(a, b, c, d){ const t = Math.PI / 180, y = Math.sin((d - b) * t) * Math.cos(c * t), x = Math.cos(a * t) * Math.sin(c * t) - Math.sin(a * t) * Math.cos(c * t) * Math.cos((d - b) * t); return (Math.atan2(y, x) / t + 360) % 360; }
+function fmtDist(k){ return k < 1 ? Math.round(k * 1000 / 10) * 10 + ' m' : (k < 10 ? k.toFixed(1).replace('.', ',') : Math.round(k)) + ' km'; }
+const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+function renderNear(){
+  if(!meMarker){ $('nearMsg').style.display = 'block'; $('nearMsg').textContent = 'Recherche de ta position… (active la localisation du téléphone)'; $('nearList').innerHTML = ''; return; }
+  $('nearMsg').style.display = 'none';
+  const me = meMarker.getLatLng(), res = [];
+  PN.forEach((p, i) => { if(p.kind === 'poi' || (lineFilter && p.ligne !== lineFilter)) return; if(Math.abs(p.lat - me.lat) > 0.5 || Math.abs(p.lon - me.lng) > 0.7) return; res.push([distKm(me.lat, me.lng, p.lat, p.lon), i]); });
+  res.sort((a, b) => a[0] - b[0]);
+  $('nearList').innerHTML = res.slice(0, 15).map(([d, i]) => { const p = PN[i], br = bearing(me.lat, me.lng, p.lat, p.lon);
+    return '<button data-i="' + i + '" style="display:flex;align-items:center;gap:10px"><div><b>' + (favOf(p) && favOf(p).f ? '★ ' : '') + p.title + '</b><span>' + [p.ligne !== '—' ? 'Ligne ' + p.ligne : '', p.pk !== '—' ? 'PK ' + p.pk : '', p.com].filter(Boolean).join(' · ') + '</span></div><div class="dist">' + fmtDist(d) + '<small><span class="arrow" style="transform:rotate(' + Math.round(br) + 'deg)">↑</span> ' + DIRS[Math.round(br / 45) % 8] + '</small></div></button>'; }).join('')
+    || '<div class="empty">Aucun PN à moins de 50 km' + (lineFilter ? ' sur la ligne ' + lineFilter : '') + '.</div>';
+  $('nearList').querySelectorAll('button').forEach(b => b.onclick = () => { $('near').classList.remove('open'); goTo(+b.dataset.i); });
+}
+let nearTimer = null;
+$('nearBtn').onclick = () => {
+  $('near').classList.add('open');
+  if(!meMarker){ firstFix = false; locate(); }
+  renderNear();
+  clearInterval(nearTimer);
+  nearTimer = setInterval(() => { if(!$('near').classList.contains('open')){ clearInterval(nearTimer); return; } renderNear(); }, 3000);
+};
+
+/* ---- offline map ---- */
+const SECTOR = [[42.75, -1.85], [44.56, 0.20]];
+const OFF_STYLES = ['liberty', 'positron', 'dark'];
+let offAbort = false;
+const lon2x = (lon, z) => Math.floor((lon + 180) / 360 * Math.pow(2, z));
+const lat2y = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z)); };
+function tileCount(b, zmax, zmin){ let n = 0; for(let z = zmin; z <= zmax; z++){ n += (lon2x(b[1][1], z) - lon2x(b[0][1], z) + 1) * (lat2y(b[0][0], z) - lat2y(b[1][0], z) + 1); } return n; }
+function estimate(){
+  const zmax = $('offDetail').checked ? 14 : 13, n = tileCount(SECTOR, zmax, 0);
+  $('offSectorEst').textContent = '≈ ' + n.toLocaleString('fr-FR') + ' tuiles, ' + Math.round(n * 0.018) + ' Mo environ';
+  const v = map.getBounds(), vb = [[v.getSouth(), v.getWest()], [v.getNorth(), v.getEast()]], nv = tileCount(vb, zmax, 0);
+  $('offViewEst').textContent = '≈ ' + nv.toLocaleString('fr-FR') + ' tuiles, ' + Math.max(1, Math.round(nv * 0.018)) + ' Mo environ' + (nv > 60000 ? ' — zone trop grande, zoome davantage' : '');
+  showCacheSize();
+}
+function showCacheSize(){
+  if(!window.PNCache){ $('offSize').textContent = 'Disponible dans l\'appli Android uniquement.'; return; }
+  const [mb, n] = PNCache.sizeMb().split('|');
+  $('offSize').textContent = 'Carte enregistrée sur le téléphone : ' + mb + ' Mo (' + (+n).toLocaleString('fr-FR') + ' fichiers)';
+}
+async function getJSON(u){ const r = await fetch(u); if(!r.ok) throw new Error(r.status); return r.json(); }
+async function downloadArea(b){
+  if(!window.PNCache){ alertBox('Le téléchargement hors connexion ne marche que dans l\'appli Android.'); return; }
+  offAbort = false;
+  const zmax = $('offDetail').checked ? 14 : 13;
+  $('offProg').style.display = 'grid'; $('offTxt').textContent = 'Préparation…'; $('offBar').style.width = '0';
+  const urls = [];
+  try {
+    const fonts = new Set(); let glyphs = null;
+    for(const st of OFF_STYLES){
+      const style = await getJSON(OFM + st);
+      glyphs = style.glyphs || glyphs;
+      if(style.sprite){ const sp = typeof style.sprite === 'string' ? [style.sprite] : style.sprite.map(x => x.url); sp.forEach(u => ['.json', '.png', '@2x.json', '@2x.png'].forEach(e => urls.push(u + e))); }
+      for(const l of style.layers){ const f = l.layout && l.layout['text-font']; if(Array.isArray(f) && typeof f[0] === 'string') fonts.add(f.join(',')); }
+      for(const src of Object.values(style.sources)){
+        if(src.type !== 'vector' && src.type !== 'raster') continue;
+        let tj = src;
+        if(src.url){ try { tj = await getJSON(src.url); } catch(e){ continue; } }
+        const tpl = (tj.tiles || [])[0]; if(!tpl) continue;
+        const z1 = Math.min(zmax, tj.maxzoom != null ? tj.maxzoom : zmax), z0 = tj.minzoom || 0;
+        for(let z = z0; z <= z1; z++){
+          for(let x = lon2x(b[0][1], z); x <= lon2x(b[1][1], z); x++)
+            for(let y = lat2y(b[1][0], z); y <= lat2y(b[0][0], z); y++)
+              urls.push(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+        }
+      }
+    }
+    if(glyphs) for(const f of fonts) for(const r of ['0-255', '256-511', '8192-8447']) urls.push(glyphs.replace('{fontstack}', encodeURIComponent(f)).replace('{range}', r));
+  } catch(e){ $('offTxt').textContent = 'Impossible de préparer le téléchargement : vérifie ta connexion.'; return; }
+  const todo = [...new Set(urls)].filter(u => !PNCache.has(u));
+  const total = todo.length; let done = 0, fail = 0, k = 0;
+  const t0 = Date.now();
+  const worker = async () => {
+    while(!offAbort && k < todo.length){
+      const u = todo[k++];
+      try { const r = await fetch(u); if(!r.ok && r.status !== 204) fail++; } catch(e){ fail++; }
+      done++;
+      if(done % 25 === 0 || done === total){
+        $('offBar').style.width = (100 * done / Math.max(1, total)) + '%';
+        const rest = (Date.now() - t0) / done * (total - done) / 1000;
+        $('offTxt').textContent = done.toLocaleString('fr-FR') + ' / ' + total.toLocaleString('fr-FR') + ' fichiers' + (fail ? ' · ' + fail + ' échecs' : '') + (done < total ? ' · reste ≈ ' + Math.ceil(rest / 60) + ' min' : '');
+      }
+    }
+  };
+  if(!total){ $('offBar').style.width = '100%'; $('offTxt').textContent = 'Cette zone est déjà enregistrée ✓'; showCacheSize(); return; }
+  await Promise.all(Array.from({length:6}, worker));
+  $('offTxt').textContent = offAbort ? 'Arrêté (' + done + ' fichiers enregistrés, tu peux reprendre plus tard).' : 'Terminé ✓ ' + (total - fail).toLocaleString('fr-FR') + ' fichiers enregistrés' + (fail ? ', ' + fail + ' échecs (relance pour compléter)' : '') + '.';
+  showCacheSize();
+}
+function alertBox(t){ $('offProg').style.display = 'grid'; $('offTxt').textContent = t; }
+$('mOff').onclick = () => { $('menu').classList.remove('open'); $('offline').classList.add('open'); estimate(); };
+$('offDetail').onchange = estimate;
+$('offSector').onclick = () => downloadArea(SECTOR);
+$('offView').onclick = () => { const v = map.getBounds(); const b = [[v.getSouth(), v.getWest()], [v.getNorth(), v.getEast()]]; if(tileCount(b, $('offDetail').checked ? 14 : 13, 0) > 60000){ alertBox('Zone trop grande : zoome davantage sur la carte avant de télécharger.'); return; } downloadArea(b); };
+$('offStop').onclick = () => { offAbort = true; };
+$('offClear').onclick = () => { if(window.PNCache){ PNCache.clear(); showCacheSize(); } };
+updateFavCount();
 
 /* data */
 function useData(d){
@@ -655,7 +839,7 @@ $('loc').onclick = () => { if(meMarker){ map.flyTo(meMarker.getLatLng(), Math.ma
 function loadData(){ useData(window.PN_DATA); }
 window.closeSheetIfOpen = () => {
   if($('viewer').classList.contains('open')){ closeViewer(); return true; }
-  for(const id of ['docs', 'linePick', 'menu']) if($(id).classList.contains('open')){ $(id).classList.remove('open'); return true; } if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
+  for(const id of ['docs', 'linePick', 'menu', 'favs', 'near', 'offline']) if($(id).classList.contains('open')){ $(id).classList.remove('open'); return true; } if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
 
 
 /* intro */
