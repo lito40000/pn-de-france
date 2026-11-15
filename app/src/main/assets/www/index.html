@@ -117,6 +117,9 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.line{background:#fff;color:#1b2a36;border-color:#fff}.chip.line.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.plist .fav{border-color:#ff5a4e66}
+.plist .all{border-color:#2b7de9}
 .chip.doc{background:#1e5aa8;border-color:#1e5aa8;color:#fff}
 .chip-lbl{flex:none;color:#334;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-left:4px;background:#ffffffcc;padding:3px 7px;border-radius:8px}
 .results{top:104px!important}
@@ -211,15 +214,10 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 </div>
 <div class="chips" id="chips">
   <button class="chip doc" id="openDocs"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg>Schémas S11</button>
-  <span class="chip-lbl">Ligne</span>
-  <button class="chip on" data-line="">Toutes</button>
-  <button class="chip" data-line="650000">650000</button>
-  <button class="chip" data-line="656000">656000</button>
-  <button class="chip" data-line="655000">655000</button>
-  <button class="chip" id="otherLine">Autre…</button>
+  <button class="chip line" id="lineBtn"><span id="lineLbl">Ligne : toutes</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
 </div>
 
-<div class="panel" id="linePick"><div class="phead"><b>Choisir une ligne</b><button class="x" data-close="linePick">✕</button></div>
+<div class="panel" id="linePick"><div class="phead"><b>Sélectionner la ligne</b><button class="x" data-close="linePick">✕</button></div>
   <input id="lineQ" type="search" inputmode="numeric" placeholder="Numéro de ligne, ex. 570000" autocomplete="off">
   <div class="plist" id="lineList"></div></div>
 
@@ -432,12 +430,9 @@ function search(force){
 let lineFilter = '';
 const pkNum = p => { const m = String(p.pk).match(/(\d+)\+(\d+)/); return m ? +m[1] + m[2] / 1000 : 1e9; };
 function setChips(){
-  document.querySelectorAll('.chip[data-line]').forEach(c => c.classList.toggle('on', c.dataset.line === lineFilter));
-  let extraChip = document.querySelector('.chip[data-extra]');
-  if(lineFilter && !document.querySelector('.chip[data-line="' + lineFilter + '"]')){
-    if(!extraChip){ extraChip = document.createElement('button'); extraChip.className = 'chip'; extraChip.dataset.extra = '1'; $('otherLine').before(extraChip); extraChip.onclick = () => applyLine(extraChip.dataset.line); }
-    extraChip.dataset.line = lineFilter; extraChip.textContent = lineFilter; extraChip.classList.add('on');
-  } else if(extraChip && !lineFilter){ extraChip.classList.remove('on'); }
+  $('lineLbl').textContent = lineFilter ? 'Ligne ' + lineFilter : 'Ligne : toutes';
+  $('lineBtn').classList.toggle('on', !!lineFilter);
+  $('q').placeholder = lineFilter ? 'Rechercher un PN sur la ' + lineFilter + '…' : 'Rechercher : PN, ligne, PK, commune…';
 }
 function applyLine(l){
   lineFilter = l || '';
@@ -451,13 +446,9 @@ function applyLine(l){
   const nPN = idx.filter(i => PN[i].kind !== 'poi').length;
   $('count').innerHTML = '<b>' + nPN.toLocaleString('fr-FR') + '</b> passages à niveau' + (lineFilter ? ' · ligne ' + lineFilter : '');
   updateLabels();
-  if(lineFilter && idx.length){
-    map.fitBounds(L.latLngBounds(idx.map(i => [PN[i].lat, PN[i].lon])), {padding:[30, 30], maxZoom:13});
-    $('q').value = ''; $('clear').style.display = 'none';
-    search(true);
-  } else { $('results').style.display = 'none'; }
+  $('q').value = ''; $('clear').style.display = 'none'; $('results').style.display = 'none';
+  if(lineFilter && idx.length) map.fitBounds(L.latLngBounds(idx.map(i => [PN[i].lat, PN[i].lon])), {padding:[30, 30], maxZoom:13});
 }
-document.querySelectorAll('.chip[data-line]').forEach(c => c.onclick = () => applyLine(c.dataset.line));
 function lineStats(){
   const st = {};
   PN.forEach(p => { if(p.ligne !== '—' && p.kind !== 'poi') st[p.ligne] = (st[p.ligne] || 0) + 1; });
@@ -467,11 +458,19 @@ let LINES = null;
 function renderLines(){
   if(!LINES) LINES = lineStats();
   const q = $('lineQ').value.replace(/\D/g, '');
-  const list = LINES.filter(([l]) => !q || l.includes(q)).slice(0, 200);
-  $('lineList').innerHTML = list.map(([l, n]) => '<button data-l="' + l + '"><b>Ligne ' + l + '</b><span>' + n + ' PN</span></button>').join('') || '<div class="empty">Aucune ligne</div>';
+  const FAV = ['650000', '656000', '655000'];
+  const cnt = Object.fromEntries(LINES);
+  const item = (l, n, cls) => '<button class="' + cls + '" data-l="' + l + '"><b>' + (l ? 'Ligne ' + l : 'Toutes les lignes') + (l === lineFilter ? ' ✓' : '') + '</b><span>' + n + '</span></button>';
+  let html = '';
+  if(!q){
+    html += item('', 'Recherche sur toute la France', 'all');
+    html += FAV.filter(l => cnt[l]).map(l => item(l, cnt[l] + ' PN · secteur', 'fav')).join('');
+  }
+  html += LINES.filter(([l]) => (!q || l.includes(q)) && (q || !FAV.includes(l))).slice(0, 300).map(([l, n]) => item(l, n + ' PN', '')).join('');
+  $('lineList').innerHTML = html || '<div class="empty">Aucune ligne</div>';
   $('lineList').querySelectorAll('button').forEach(b => b.onclick = () => { $('linePick').classList.remove('open'); applyLine(b.dataset.l); });
 }
-$('otherLine').onclick = () => { $('linePick').classList.add('open'); $('lineQ').value = ''; renderLines(); setTimeout(() => $('lineQ').focus(), 50); };
+$('lineBtn').onclick = () => { $('linePick').classList.add('open'); $('lineQ').value = ''; renderLines(); setTimeout(() => $('lineQ').focus(), 50); };
 $('lineQ').addEventListener('input', renderLines);
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).classList.remove('open'));
 
@@ -510,7 +509,7 @@ function useData(d){
   $('overlay').classList.add('hide');
   if(window.startIntro) setTimeout(window.startIntro, 150);
   let saved = ''; try { saved = localStorage.getItem('line') || ''; } catch(e){}
-  if(saved) setTimeout(() => { applyLine(saved); $('results').style.display = 'none'; }, 300);
+  if(saved) setTimeout(() => applyLine(saved), 300);
 }
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const OFM = 'https://tiles.openfreemap.org/styles/';

@@ -54,15 +54,23 @@ with sync_playwright() as p:
     pg.fill("#q", "")
     pg.evaluate("document.getElementById('results').style.display='none'")
 
-    # Line chip
+    # Line selector, then search inside that line
     pg.evaluate("document.getElementById('results').style.display='none'")
-    pg.click(".chip[data-line='650000']")
-    pg.wait_for_timeout(2500)
-    print("line 650000 list:", pg.evaluate("document.querySelectorAll('#results button').length"),
-          pg.evaluate("(() => { const r = document.getElementById('results'); const b = r.getBoundingClientRect(); return [getComputedStyle(r).display, b.top, b.height, b.width, document.elementFromPoint(200, 300).className]; })()"))
-    pg.screenshot(path="shots/9-line.png")
-    pg.click(".chip[data-line='']")
-    pg.wait_for_timeout(1500)
+    pg.click("#lineBtn")
+    pg.wait_for_timeout(600)
+    pg.screenshot(path="shots/9a-lines.png")
+    pg.click("#lineList button[data-l='650000']")
+    pg.wait_for_timeout(2000)
+    pg.fill("#q", "PN 22")
+    pg.wait_for_timeout(800)
+    print("ligne 650000 + 'PN 22':", pg.evaluate("[...document.querySelectorAll('#results button')].map(b => b.innerText.split('\\n')[0] + ' / ' + b.innerText.split('\\n')[1])"))
+    pg.fill("#q", "283")
+    pg.wait_for_timeout(800)
+    print("ligne 650000 + '283':", pg.evaluate("[...document.querySelectorAll('#results button')].map(b => b.innerText.split('\\n')[1]).slice(0,5)"))
+    pg.screenshot(path="shots/9b-line-search.png")
+    pg.fill("#q", "")
+    pg.evaluate("applyLine('')")
+    pg.wait_for_timeout(1200)
     # S11 schemas
     pg.click("#openDocs")
     pg.wait_for_timeout(500)
