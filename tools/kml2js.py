@@ -48,9 +48,10 @@ if corr_path:
             hit = [o for o in orig if o["n"] == name]
             if hit:
                 hit[0]["lat"], hit[0]["lon"] = float(lat), float(lon)
+                hit[0]["fixed"] = True
                 print("point déplacé :", name)
             else:
-                orig.append({"n": name, "lat": float(lat), "lon": float(lon)})
+                orig.append({"n": name, "lat": float(lat), "lon": float(lon), "fixed": True})
                 print("point ajouté :", name)
 
 zone = []
@@ -305,38 +306,47 @@ if osm_path:
     for c in osm:
         og.setdefault((round(c["lat"], 2), round(c["lon"], 2)), []).append(c)
     taken = set()
-    for o in kept:
-        if o.get("src") or not osm:
-            continue
-        # crossings already used by a point of the map are not candidates for an SNCF point
+    # crossings next to a precise point (2nd map) or a point you placed yourself are reserved
+    for o in list(zone) + [k for k in kept if k.get("fixed")]:
         cell = (round(o["lat"], 2), round(o["lon"], 2))
-        for c in og.get(cell, []):
-            if km(o, c) < 0.06:
-                taken.add(id(c))
-    snapped = far = 0
+        for dl in (-0.01, 0, 0.01):
+            for dn in (-0.01, 0, 0.01):
+                for c in og.get((round(cell[0] + dl, 2), round(cell[1] + dn, 2)), []):
+                    if km(o, c) < 0.12:
+                        taken.add(id(c))
+    snapped = far = snapped_map = 0
+    plans = []
     for o in kept:
-        if not o.get("src"):
+        if o.get("fixed") or not o.get("line"):
             continue
         cell = (round(o["lat"], 2), round(o["lon"], 2))
-        cands = sorted((km(o, c), c) for dl in (-0.01, 0, 0.01) for dn in (-0.01, 0, 0.01)
+        cands = sorted((km(o, c), id(c), c) for dl in (-0.01, 0, 0.01) for dn in (-0.01, 0, 0.01)
                        for c in og.get((round(cell[0] + dl, 2), round(cell[1] + dn, 2)), []) if id(c) not in taken)
         if not cands:
             continue
-        d1, c1 = cands[0]
-        d2 = cands[1][0] if len(cands) > 1 else 99
+        plans.append((cands[0][0], o, cands))
+    # closest pairs first, so a crossing goes to the PN that really sits on it
+    for d1, o, cands in sorted(plans, key=lambda t: t[0]):
+        free = [(d, c) for d, _, c in cands if id(c) not in taken]
+        if not free:
+            continue
+        d1, c1 = free[0]
+        d2 = free[1][0] if len(free) > 1 else 99
         if d1 < 0.02:
             taken.add(id(c1))
             continue
         if d1 < 0.6 and d2 > 1.6 * d1 + 0.05:
             if pn_num(o["n"]) == "230" and o["line"] == "650000":
-                print("PN 230 650000 :", round(o["lat"], 5), round(o["lon"], 5), "->", c1["lat"], c1["lon"], f"({d1 * 1000:.0f} m)")
+                print("PN 230 650000 :", round(o["lat"], 5), round(o["lon"], 5), "->", round(c1["lat"], 6), round(c1["lon"], 6), f"({d1 * 1000:.0f} m)")
             o["lat"], o["lon"] = c1["lat"], c1["lon"]
             o["snap"] = 1
             taken.add(id(c1))
             snapped += 1
+            if not o.get("src"):
+                snapped_map += 1
         elif d1 >= 0.6:
             far += 1
-    print(snapped, "PN SNCF recalés sur le croisement OSM ;", far, "sans croisement OSM à moins de 600 m")
+    print(snapped, "PN recalés sur le croisement OSM (dont", snapped_map, "de ta carte) ;", far, "sans croisement OSM à moins de 600 m")
 
 communes = sorted({o.get("com", "") for o in kept + zone} - {""})
 cidx = {c: i + 1 for i, c in enumerate(communes)}
@@ -349,7 +359,7 @@ data = {
         "k": [o.get("cls", "") for o in kept],
         "o": [o.get("obs", "") for o in kept],
         "c": [cidx.get(o.get("com", ""), 0) for o in kept],
-        "s": [(2 if o.get("snap") else 1) if o.get("src") else 0 for o in kept],
+        "s": [(2 if o.get("snap") else 1) if o.get("src") else (3 if o.get("snap") else 0) for o in kept],
     },
     "com": [""] + communes,
     "z": [[z["n"], z["d"], round(z["lat"] * 1e5), round(z["lon"] * 1e5), z["line"], z["voie"],

@@ -88,7 +88,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .note{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#2a1f10;border:1px solid #5a4220;color:#ffd79a;font-size:14px;white-space:pre-line}
 .info{display:grid;gap:6px;margin-top:10px;font-size:14px;color:var(--ink)}
 .info div{display:flex;gap:8px}.info small{flex:none;width:72px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;padding-top:2px}
-.nav{margin-top:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.nav{margin-top:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .nav a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:14px;text-decoration:none;color:#fff;font-weight:600;font-size:14px;border:1px solid transparent}
 .nav a.g{background:#1a73e8}
 .nav a.w{background:#33ccff;color:#062433}
@@ -264,13 +264,6 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
     <div><h2 id="t"></h2><p id="st"></p></div>
     <button class="x" id="close" aria-label="Fermer">✕</button>
   </div>
-  <p class="note" id="note"></p>
-  <div class="meta" id="meta">
-    <div><small>Ligne</small><b id="mLigne"></b></div>
-    <div><small>Voie</small><b id="mVoie"></b></div>
-    <div><small>PK</small><b id="mPk"></b></div>
-  </div>
-  <div class="info" id="info"></div>
   <div class="nav">
     <a class="g" id="nG" target="_blank" rel="noopener">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>Google Maps</a>
@@ -280,6 +273,13 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>Autre GPS</a>
   </div>
   <div class="views"><a id="vSV" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M9.5 9h5l1 6h-2l-.5 6h-3l-.5-6h-2z"/></svg>Street View</a><a id="vMP" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>Mapillary</a></div>
+  <p class="note" id="note"></p>
+  <div class="meta" id="meta">
+    <div><small>Ligne</small><b id="mLigne"></b></div>
+    <div><small>Voie</small><b id="mVoie"></b></div>
+    <div><small>PK</small><b id="mPk"></b></div>
+  </div>
+  <div class="info" id="info"></div>
   <div class="coords"><span>GPS</span><code id="cc"></code><button id="copy">Copier</button></div>
 </div></div>
 
@@ -398,7 +398,8 @@ function openSheet(i){
   $('note').textContent = p.note || ''; $('note').style.display = p.note ? 'block' : 'none';
   $('meta').style.display = (p.ligne !== '—' || p.pk !== '—') ? '' : 'none';
   const rows = [['Commune', p.com], ['Route', p.obs], ['Type', CLASSES[p.cls] || (p.cls ? 'Classe ' + p.cls : '')]].filter(r => r[1]);
-  if(p.sncf) rows.push(['Source', 'Données SNCF Réseau (absent de ta carte)' + (p.snap ? ', position recalée sur le croisement route/voie' : '')]);
+  if(p.sncf) rows.push(['Source', 'Données SNCF Réseau (absent de ta carte)']);
+  if(p.snap) rows.push(['Position', 'Recalée sur le croisement route/voie (OpenStreetMap)']);
   $('info').innerHTML = rows.map(r => '<div><small>' + r[0] + '</small><span>' + r[1].replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</span></div>').join('');
   $('mLigne').textContent = p.ligne; $('mVoie').textContent = p.voie; $('mPk').textContent = p.pk;
   const ll = p.lat.toFixed(5) + ',' + p.lon.toFixed(5);
@@ -544,7 +545,7 @@ function useData(d){
   const n = d.pn.n, la = d.pn.la, lo = d.pn.lo;
   COM = d.com || [''];
   const K = d.pn.k || [], O = d.pn.o || [], C = d.pn.c || [], S = d.pn.s || [];
-  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name + ' ' + p.pk.replace('+', '.')); p.sncf = S[i] >= 1; p.snap = S[i] === 2; return extra(p, K[i], O[i], C[i]); });
+  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name + ' ' + p.pk.replace('+', '.')); p.sncf = S[i] === 1 || S[i] === 2; p.snap = S[i] >= 2; return extra(p, K[i], O[i], C[i]); });
   if(d.z) PN = PN.concat(d.z.map(z => { const p = parseZone(z); return extra(p, p._x[0], p._x[1], p._x[2]); }));
   drawPoints();
   $('overlay').classList.add('hide');
