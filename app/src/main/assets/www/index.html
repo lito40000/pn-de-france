@@ -74,7 +74,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 /* bottom sheet */
 .sheet{position:absolute;z-index:1200;left:0;right:0;bottom:0;padding:0 12px calc(12px + var(--safe-b));transform:translateY(110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 .sheet.open{transform:translateY(0)}
-.sheet .in{pointer-events:auto;max-width:520px;margin:0 auto;border-radius:22px;background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);padding:16px 16px 14px;box-shadow:0 -10px 40px #0007}
+.sheet .in{pointer-events:auto;max-height:calc(100vh - 90px - var(--safe-t));overflow-y:auto;overscroll-behavior:contain;max-width:520px;margin:0 auto;border-radius:22px;background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);padding:16px 16px 14px;box-shadow:0 -10px 40px #0007}
 .grab{width:38px;height:4px;border-radius:4px;background:#3a4c5a;margin:-6px auto 12px}
 .hd{display:flex;align-items:flex-start;gap:12px}
 .badge{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#ff5a4e22;border:1px solid #ff5a4e55}
@@ -410,13 +410,15 @@ function openSheet(i){
   $('vMP').href = 'https://www.mapillary.com/app/?lat=' + p.lat.toFixed(6) + '&lng=' + p.lon.toFixed(6) + '&z=17';
   $('copy').textContent = 'Copier';
   $('sheet').classList.add('open');
-  $('ctrls').style.bottom = 'calc(' + ($('sheet').firstElementChild.offsetHeight + 36) + 'px + var(--safe-b))';
+  const sh = $('sheet').firstElementChild.offsetHeight;
+  $('ctrls').style.bottom = 'calc(' + (sh + 36) + 'px + var(--safe-b))';
+  $('ctrls').style.visibility = (innerHeight - sh - 36 < 330) ? 'hidden' : '';
   if(selRing) map.removeLayer(selRing);
   selRing = L.circleMarker([p.lat, p.lon], {radius:14, color:'#ffb02e', weight:3, fill:false, interactive:false}).addTo(map);
 }
 function closeSheet(){
   $('sheet').classList.remove('open');
-  $('ctrls').style.bottom = '';
+  $('ctrls').style.bottom = ''; $('ctrls').style.visibility = '';
   if(selRing){ map.removeLayer(selRing); selRing = null; }
   selected = null;
 }
