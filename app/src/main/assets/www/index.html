@@ -295,12 +295,17 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 
 const $ = id => document.getElementById(id);
 const FR_BOUNDS = [[41.2, -5.3], [51.2, 9.7]];
+// One shared canvas for every circle drawn on the map: a second canvas laid on top
+// would swallow the taps meant for the PN points (bug: only the first PN could be opened).
+let ptRenderer = null;
 let openedAt = 0, map, cluster, PN = [], markers = [], selected = null, selRing = null;
 
 function initMap(){
   map = L.map('map', {zoomControl:false, attributionControl:false, preferCanvas:true, minZoom:5, maxZoom:19,
     zoomSnap:0.25, wheelPxPerZoomLevel:90, maxBounds:[[38,-12],[54,16]], maxBoundsViscosity:0.8});
   map.fitBounds(FR_BOUNDS, {padding:[10,10]});
+  ptRenderer = L.canvas({padding:.5, tolerance:6});
+  map.options.renderer = ptRenderer;
   $('zin').onclick = () => map.zoomIn();
   $('zout').onclick = () => map.zoomOut();
   $('home').onclick = () => { closeSheet(); map.flyToBounds(FR_BOUNDS, {duration:.8}); };
@@ -336,7 +341,7 @@ function parseZone(z){
 }
 
 function drawPoints(){
-  const r = L.canvas({padding:.5, tolerance:6});
+  const r = ptRenderer;
   cluster = L.markerClusterGroup({
     chunkedLoading:true, showCoverageOnHover:false, spiderfyOnMaxZoom:true,
     maxClusterRadius: z => z < 8 ? 70 : z < 10 ? 50 : 30,
@@ -415,7 +420,7 @@ function openSheet(i){
   $('ctrls').style.bottom = 'calc(' + (sh + 36) + 'px + var(--safe-b))';
   $('ctrls').style.visibility = (innerHeight - sh - 36 < 330) ? 'hidden' : '';
   if(selRing) map.removeLayer(selRing);
-  selRing = L.circleMarker([p.lat, p.lon], {radius:14, color:'#ffb02e', weight:3, fill:false, interactive:false}).addTo(map);
+  selRing = L.circleMarker([p.lat, p.lon], {renderer:ptRenderer, radius:14, color:'#ffb02e', weight:3, fill:false, interactive:false}).addTo(map);
 }
 function closeSheet(){
   $('sheet').classList.remove('open');
@@ -640,7 +645,7 @@ function locate(){
   navigator.geolocation.watchPosition(pos => {
     const ll = [pos.coords.latitude, pos.coords.longitude];
     if(!meMarker){
-      meAcc = L.circle(ll, {radius:pos.coords.accuracy, color:'#2b8cff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
+      meAcc = L.circle(ll, {renderer:ptRenderer, radius:pos.coords.accuracy, color:'#2b8cff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
       meMarker = L.marker(ll, {icon:L.divIcon({className:'', html:'<div class="me"></div>', iconSize:[18,18]}), interactive:false, zIndexOffset:1000}).addTo(map);
     } else { meMarker.setLatLng(ll); meAcc.setLatLng(ll).setRadius(pos.coords.accuracy); }
     if(firstFix){ firstFix = false; map.flyTo(ll, 12, {duration:.8}); }

@@ -34,6 +34,18 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1200)
     opened = pg.evaluate("document.getElementById('sheet').classList.contains('open')")
     title = pg.evaluate("document.getElementById('t').textContent")
+    # tap a second and a third PN while the sheet is open (regression: only the first tap worked)
+    seq = []
+    for lat, lon in ((43.486567, -0.776934), (43.488704, -0.797957)):
+        pg.evaluate(f"map.setView([{lat}, {lon}], 15, {{animate:false}}); 0")
+        pg.wait_for_timeout(1500)
+        q = pg.evaluate(f"(() => {{ const p = map.latLngToContainerPoint([{lat}, {lon}]); return [p.x, p.y]; }})()")
+        pg.mouse.click(q[0], q[1])
+        pg.wait_for_timeout(900)
+        seq.append(pg.evaluate("document.getElementById('sheet').classList.contains('open') ? document.getElementById('t').textContent : 'fermée'"))
+    print("taps suivants:", seq)
+    if seq != ["PN 285", "PN 286"]:
+        errors.append("second tap failed: " + str(seq))
     pg.screenshot(path="shots/3-tap.png")
     print("650000 count:", pg.evaluate("PN.filter(p => p.ligne === '650000').length"), "| sncf added:", pg.evaluate("PN.filter(p => p.sncf).length"))
 
