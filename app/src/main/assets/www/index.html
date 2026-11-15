@@ -186,7 +186,9 @@ function initMap(){
 function parseName(n){
   const m = n.match(/^(\d+)-(\w+)\s+(\d+)\+(\d+)\s+PN\s+(.+)$/);
   if(!m) return {title:n, ligne:'—', voie:'—', pk:'—'};
-  return {title:'PN ' + m[5], ligne:m[1], voie:m[2], pk:m[3] + '+' + m[4]};
+  const est = /\(PK estimé\)/.test(m[5]);
+  return {title:'PN ' + m[5].replace(/\s*\(PK estimé\)/, ''), ligne:m[1], voie:m[2], pk:(est ? '≈ ' : '') + m[3] + '+' + m[4],
+    note:est ? 'PK estimé : ce point a été ajouté sur ta carte sans PK.' : ''};
 }
 function parseZone(z){
   const [name, desc, la, lo, line, voie] = z;
@@ -294,7 +296,7 @@ function search(){
   const out = [];
   for(let i = 0; i < PN.length && out.length < 40; i++){
     const p = PN[i];
-    if(wantPN && norm(p.title) !== 'pn ' + wantPN[1]) continue;
+    if(wantPN){ const t = norm(p.title).match(/^pn\s+(\S+)/); if(!t || t[1] !== wantPN[1]) continue; }
     if(toks.every(t => p.key.includes(t))) out.push(i);
   }
   box.innerHTML = out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + [PN[i].ligne !== '—' ? 'Ligne ' + PN[i].ligne : '', PN[i].voie !== '—' ? 'voie ' + PN[i].voie : '', PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '', PN[i].kind === 'poi' ? 'point d\'intérêt' : ''].filter(Boolean).join(' · ') + '</span></div></button>').join('')
