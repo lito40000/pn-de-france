@@ -115,7 +115,8 @@ if sncf_path:
             m = re.match(r"(\d+)\+(\d+)", (r.get("pk") or "").strip())
             if not m:
                 continue
-            sncf.append({"line": r["code_ligne"].strip(), "lab": " ".join((r.get("libelle") or "").split()),
+            code = r["code_ligne"].strip()
+            sncf.append({"line": str(int(code)) if code.isdigit() else code, "lab": " ".join((r.get("libelle") or "").split()),
                          "pk": int(m.group(1)) + int(m.group(2)) / 1000, "pks": f"{int(m.group(1))}+{m.group(2)}",
                          "cls": (r.get("mnemo") or "").replace("CLASSE", "").strip(),
                          "obs": (r.get("obstacle") or "").strip(),
