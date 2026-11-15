@@ -356,8 +356,9 @@ function drawPoints(){
   cluster.on('click', e => { if(e.layer && e.layer._pnIdx != null){ if(e.originalEvent) L.DomEvent.stop(e.originalEvent); openSheet(e.layer._pnIdx); } });
   cluster.addLayers(markers);
   map.addLayer(cluster);
-  map.on('moveend zoomend', updateLabels);
-  cluster.on('animationend', updateLabels);
+  let lblT; const lblLater = () => { clearTimeout(lblT); lblT = setTimeout(updateLabels, 120); };
+  map.on('moveend zoomend', lblLater);
+  cluster.on('animationend', lblLater);
   updateLabels();
   const nPN = PN.filter(p => p.kind !== 'poi').length;
   $('count').innerHTML = '<b>' + nPN.toLocaleString('fr-FR') + '</b> passages à niveau';
