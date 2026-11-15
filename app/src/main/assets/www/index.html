@@ -111,9 +111,67 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .lbl span{font-weight:600;color:#555}
 .lbl.poi{border-color:#2b7de9;color:#123}
 .credit{position:absolute;z-index:900;right:66px;bottom:calc(6px + var(--safe-b));font-size:10px;color:#5d7282}
+
+/* ---- intro animation ---- */
+#intro{position:fixed;inset:0;z-index:5000;background:#0f2236;transition:opacity .5s ease;cursor:pointer}
+#intro.out{opacity:0;pointer-events:none}
+#intro svg{width:100%;height:100%;display:block}
+#intro .skip{position:absolute;right:16px;bottom:calc(18px + var(--safe-b));color:#ffffffb0;font-size:13px;letter-spacing:.3px}
+.i-train{animation:iTrain 2.1s cubic-bezier(.45,.05,.55,.95) .85s both}
+@keyframes iTrain{from{transform:translateX(-1150px)}to{transform:translateX(560px)}}
+.i-arm{transform-box:view-box;transform-origin:332px 640px;animation:iArm 3.6s ease-in-out both}
+@keyframes iArm{0%{transform:rotate(88deg)}22%{transform:rotate(0deg)}78%{transform:rotate(0deg)}100%{transform:rotate(88deg)}}
+.i-l1{animation:iBlink .5s steps(1) 0s 6 both}
+.i-l2{animation:iBlink .5s steps(1) .25s 6 both}
+@keyframes iBlink{0%{opacity:1}50%{opacity:.12}}
+.i-title{opacity:0;animation:iTitle .8s ease 3.1s both}
+@keyframes iTitle{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.i-wheel{transform-box:fill-box;transform-origin:center;animation:iSpin .25s linear infinite}
+@keyframes iSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
+<div id="intro" role="img" aria-label="Animation : un train passe au passage à niveau">
+<svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="iSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2236"/><stop offset=".55" stop-color="#3b4f7a"/><stop offset=".85" stop-color="#e98a5a"/><stop offset="1" stop-color="#f7c37a"/></linearGradient>
+  <linearGradient id="iRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f46"/><stop offset="1" stop-color="#23262b"/></linearGradient>
+  <radialGradient id="iGlow"><stop offset="0" stop-color="#ff3b30" stop-opacity=".9"/><stop offset="1" stop-color="#ff3b30" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="400" height="800" fill="url(#iSky)"/>
+ <circle cx="300" cy="300" r="34" fill="#ffd28a" opacity=".85"/>
+ <path d="M0,380 C60,340 120,360 180,345 C250,330 320,360 400,340 V500 H0 Z" fill="#2b3550"/>
+ <path d="M0,420 C80,395 150,410 230,398 C300,388 350,405 400,398 V500 H0 Z" fill="#1f2a3f"/>
+ <rect y="480" width="400" height="320" fill="#1d2b22"/>
+ <path d="M170,480 L230,480 L400,800 L0,800 Z" fill="url(#iRoad)"/>
+ <path d="M199,520 v16 M198,570 v26 M196,640 v40 M194,730 v60" stroke="#e8e8e8" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+ <rect y="484" width="400" height="20" fill="#5d554c"/>
+ <rect x="-10" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="6" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="22" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="38" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="54" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="70" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="86" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="102" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="118" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="134" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="150" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="166" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="182" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="198" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="214" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="230" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="246" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="262" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="278" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="294" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="310" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="326" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="342" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="358" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="374" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="390" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="406" y="486" width="7" height="14" fill="#4b3a2b"/>
+ <rect y="487" width="400" height="3" fill="#c9ccd1"/><rect y="497" width="400" height="3" fill="#c9ccd1"/>
+ <g class="i-train"><path d="M50,398 h250 v70 h-300 v-18 c0,-30 20,-52 50,-52 z" fill="#f4f6f8"/><rect x="0" y="446" width="300" height="9" fill="#d93226"/><rect x="0" y="455" width="300" height="4" fill="#1e5aa8"/><rect x="28" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="72" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="116" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="160" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="204" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="248" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="136" y="408" width="28" height="56" rx="3" fill="none" stroke="#c9d1d9" stroke-width="2"/><g><rect x="24" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="36" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="64" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><g><rect x="224" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="236" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="264" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><rect x="300" y="420" width="8" height="40" fill="#555"/><rect x="308" y="398" width="300" height="70" fill="#f4f6f8"/><rect x="308" y="446" width="300" height="9" fill="#d93226"/><rect x="308" y="455" width="300" height="4" fill="#1e5aa8"/><rect x="336" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="380" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="424" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="468" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="512" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="556" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="444" y="408" width="28" height="56" rx="3" fill="none" stroke="#c9d1d9" stroke-width="2"/><g><rect x="332" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="344" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="372" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><g><rect x="532" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="544" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="572" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><rect x="608" y="420" width="8" height="40" fill="#555"/><path d="M616,398 h250 c30,0 50,22 50,52 v18 h-300 z" fill="#f4f6f8"/><rect x="616" y="446" width="300" height="9" fill="#d93226"/><rect x="616" y="455" width="300" height="4" fill="#1e5aa8"/><rect x="644" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="688" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="732" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="776" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="820" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><path d="M872,410 h8 c14,2 24,10 28,22 h-36 z" fill="#1d2b3a"/><circle cx="910" cy="458" r="3.5" fill="#fff6c2"/><rect x="752" y="408" width="28" height="56" rx="3" fill="none" stroke="#c9d1d9" stroke-width="2"/><g><rect x="640" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="652" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="680" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><g><rect x="840" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="852" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="880" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g></g>
+ <!-- sign post (foreground, right) -->
+ <rect x="340" y="470" width="8" height="250" fill="#d7dbe0"/>
+ <g transform="translate(344,470)">
+  <g transform="rotate(35)"><rect x="-44" y="-7" width="88" height="14" fill="#fff" stroke="#d93226" stroke-width="3"/></g>
+  <g transform="rotate(-35)"><rect x="-44" y="-7" width="88" height="14" fill="#fff" stroke="#d93226" stroke-width="3"/></g>
+ </g>
+ <rect x="318" y="520" width="52" height="24" rx="12" fill="#14171b"/>
+ <g class="i-l1"><circle cx="331" cy="532" r="26" fill="url(#iGlow)"/><circle cx="331" cy="532" r="8" fill="#ff3b30"/></g>
+ <g class="i-l2"><circle cx="357" cy="532" r="26" fill="url(#iGlow)"/><circle cx="357" cy="532" r="8" fill="#ff3b30"/></g>
+ <!-- barrier -->
+ <rect x="322" y="626" width="20" height="94" rx="4" fill="#cfd4da"/>
+ <g class="i-arm">
+  <rect x="40" y="634" width="296" height="12" rx="6" fill="#fff"/>
+  <rect x="40" y="634" width="18" height="12" fill="#d93226"/><rect x="77" y="634" width="18" height="12" fill="#d93226"/><rect x="114" y="634" width="18" height="12" fill="#d93226"/><rect x="151" y="634" width="18" height="12" fill="#d93226"/><rect x="188" y="634" width="18" height="12" fill="#d93226"/><rect x="225" y="634" width="18" height="12" fill="#d93226"/><rect x="262" y="634" width="18" height="12" fill="#d93226"/><rect x="299" y="634" width="18" height="12" fill="#d93226"/>
+  <circle cx="332" cy="640" r="9" fill="#8a929b"/>
+ </g>
+ <g class="i-title" font-family="Inter,system-ui,sans-serif" text-anchor="middle">
+  <text x="200" y="168" font-size="40" font-weight="800" fill="#fff">PN de France</text>
+  <text x="200" y="200" font-size="15" font-weight="500" fill="#ffffffcc" letter-spacing="1">PASSAGES À NIVEAU</text>
+ </g>
+</svg>
+<div class="skip">Toucher pour passer</div>
+</div>
 <div id="map"></div>
 
 <div class="top">
@@ -410,6 +468,16 @@ $('loc').onclick = () => { if(meMarker){ map.flyTo(meMarker.getLatLng(), Math.ma
 function loadData(){ useData(window.PN_DATA); }
 window.closeSheetIfOpen = () => { if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
 
+
+/* intro */
+(function(){
+  const el = document.getElementById('intro');
+  let seen = false; try { seen = sessionStorage.getItem('intro') === '1'; sessionStorage.setItem('intro', '1'); } catch(e){}
+  if(seen || /[?&]nointro/.test(location.search)){ el.remove(); return; }
+  const end = () => { if(!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 550); };
+  el.addEventListener('click', end);
+  setTimeout(end, 4300);
+})();
 initMap();
 loadBase();
 loadData();
