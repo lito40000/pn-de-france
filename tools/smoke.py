@@ -58,7 +58,8 @@ with sync_playwright() as p:
     pg.evaluate("document.getElementById('results').style.display='none'")
     pg.click(".chip[data-line='650000']")
     pg.wait_for_timeout(2500)
-    print("line 650000 list:", pg.evaluate("document.querySelectorAll('#results button').length"))
+    print("line 650000 list:", pg.evaluate("document.querySelectorAll('#results button').length"),
+          pg.evaluate("(() => { const r = document.getElementById('results'); const b = r.getBoundingClientRect(); return [getComputedStyle(r).display, b.top, b.height, b.width, document.elementFromPoint(200, 300).className]; })()"))
     pg.screenshot(path="shots/9-line.png")
     pg.click(".chip[data-line='']")
     pg.wait_for_timeout(1500)
