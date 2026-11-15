@@ -14,6 +14,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 src, zone_path, dst = sys.argv[1], sys.argv[2], sys.argv[3]
+corr_path = sys.argv[4] if len(sys.argv) > 4 else None
 K = "{http://www.opengis.net/kml/2.2}"
 
 orig = []
@@ -28,6 +29,22 @@ for pm in ET.parse(src).getroot().iter(K + "Placemark"):
         continue
     n = pm.find(K + "name")
     orig.append({"n": (n.text or "PN").strip() if n is not None else "PN", "lat": lat, "lon": lon})
+
+# Corrections from the user's own copy of the national map (moved / added points)
+if corr_path:
+    with open(corr_path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            name, lat, lon = line.split("|")
+            hit = [o for o in orig if o["n"] == name]
+            if hit:
+                hit[0]["lat"], hit[0]["lon"] = float(lat), float(lon)
+                print("point déplacé :", name)
+            else:
+                orig.append({"n": name, "lat": float(lat), "lon": float(lon)})
+                print("point ajouté :", name)
 
 zone = []
 with open(zone_path, encoding="utf-8") as f:
@@ -77,6 +94,27 @@ for o in orig:
     m = ORIG_RE.match(o["n"])
     o["line"], o["voie"], o["pk"] = (m.group(1), m.group(2), int(m.group(3)) + int(m.group(4)) / 1000) if m else (None, None, None)
 
+
+# National points without line/PK in their name (added by hand): take the line from the
+# nearest national points and estimate the PK between the two closest ones on that line.
+for o in orig:
+    if o["line"]:
+        continue
+    k = pn_num(o["n"])
+    cands = sorted((km(o, x), x) for x in orig if x["line"] and km(o, x) < 6)
+    if not cands:
+        continue
+    line, voie = cands[0][1]["line"], cands[0][1]["voie"]
+    same = [(d, x) for d, x in cands if x["line"] == line][:2]
+    if len(same) == 2:
+        (d1, a), (d2, b) = same
+        pk = a["pk"] + (b["pk"] - a["pk"]) * d1 / (d1 + d2) if d1 + d2 > 0 else a["pk"]
+    else:
+        pk = same[0][1]["pk"]
+    km_i, m_i = int(pk), int(round((pk - int(pk)) * 1000))
+    new = f"{line}-{voie} {km_i}+{m_i:03d} PN {k or o['n']} (PK estimé)"
+    print("ligne/PK déduits :", o["n"], "->", new)
+    o["n"], o["line"], o["voie"], o["pk"] = new, line, voie, pk
 
 def zone_pk(z):
     m = re.search(r"PK\s*(\d+)(?:[.,](\d+))?", z["d"] + " " + z["n"], re.I)

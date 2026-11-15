@@ -38,6 +38,13 @@ with sync_playwright() as p:
     pg.screenshot(path="shots/4-search.png")
     found = pg.evaluate("document.querySelectorAll('#results button').length")
     print("results for '650000 PN 283':", found)
+    for q in ["pn 226 65000", "PN 23 656000", "656000 292+537"]:
+        pg.fill("#q", q)
+        pg.wait_for_timeout(600)
+        print("results for %r:" % q, pg.evaluate("[...document.querySelectorAll('#results button')].map(b => b.innerText.replace(/\\n/g, ' ')).slice(0,3)"))
+    pg.fill("#q", "PN 23 656000")
+    pg.wait_for_timeout(600)
+    pg.screenshot(path="shots/4b-search.png")
     pg.fill("#q", "")
     pg.evaluate("document.getElementById('results').style.display='none'")
 
@@ -48,6 +55,9 @@ with sync_playwright() as p:
     pg.evaluate("map.setView([43.4843, -0.7701], 16, {animate:false})")
     pg.wait_for_timeout(6000)
     pg.screenshot(path="shots/6-streets.png")
+    pg.evaluate("map.setView([43.6785, -1.0126], 15, {animate:false})")
+    pg.wait_for_timeout(5000)
+    pg.screenshot(path="shots/6b-labels.png")
     pg.evaluate("map.setView([43.53, -0.95], 12, {animate:false})")
     pg.wait_for_timeout(6000)
     pg.screenshot(path="shots/7-rails.png")

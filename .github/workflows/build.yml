@@ -16,7 +16,7 @@ jobs:
 
       - name: Prepare map data
         # Google blocks downloads from GitHub servers, so the KML export is kept in data/pn.kml
-        run: python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js
+        run: python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv
 
       - name: Download map libraries
         run: |
