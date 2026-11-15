@@ -284,7 +284,23 @@ if osm_path:
                     osm.append({"lat": float(parts[0]), "lon": float(parts[1])})
                 except ValueError:
                     pass
-    print(len(osm), "passages à niveau OpenStreetMap")
+    # one node per track in OSM: merge nodes closer than 30 m into a single crossing
+    merged, mg = [], {}
+    for c in osm:
+        cell = (round(c["lat"], 3), round(c["lon"], 3))
+        near = [m for dl in (-0.001, 0, 0.001) for dn in (-0.001, 0, 0.001)
+                for m in mg.get((round(cell[0] + dl, 3), round(cell[1] + dn, 3)), []) if km(c, m) < 0.03]
+        if near:
+            m = near[0]
+            m["n"] += 1
+            m["lat"] += (c["lat"] - m["lat"]) / m["n"]
+            m["lon"] += (c["lon"] - m["lon"]) / m["n"]
+        else:
+            m = {"lat": c["lat"], "lon": c["lon"], "n": 1}
+            merged.append(m)
+            mg.setdefault(cell, []).append(m)
+    print(len(osm), "noeuds OpenStreetMap ->", len(merged), "croisements")
+    osm = merged
     og = {}
     for c in osm:
         og.setdefault((round(c["lat"], 2), round(c["lon"], 2)), []).append(c)
@@ -308,8 +324,6 @@ if osm_path:
             continue
         d1, c1 = cands[0]
         d2 = cands[1][0] if len(cands) > 1 else 99
-        if pn_num(o["n"]) in ("230", "231", "232") and o["line"] == "650000":
-            print("diag", o["n"], [(round(d * 1000), c["lat"], c["lon"]) for d, c in cands[:4]])
         if d1 < 0.02:
             taken.add(id(c1))
             continue
