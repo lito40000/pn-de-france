@@ -1,0 +1,55 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download map data (Google My Maps KML)
+        run: |
+          curl -fsSL -o pn.kml "https://www.google.com/maps/d/kml?mid=1OpRE-M2RVemcTq4FVYQ13q3ypVA3jy8&forcekml=1"
+          python3 tools/kml2js.py pn.kml app/src/main/assets/www/pn.js
+
+      - name: Download map libraries
+        run: |
+          mkdir -p app/src/main/assets/www/lib
+          cd app/src/main/assets/www/lib
+          curl -fsSLO https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js
+          curl -fsSLO https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css
+          curl -fsSLO https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk PN-de-France.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PN-de-France-apk
+          path: PN-de-France.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: PN de France v1.${{ github.run_number }}
+          files: PN-de-France.apk
