@@ -23,7 +23,13 @@ jobs:
             echo "SNCF: $(wc -l < sncf.csv) lignes"; mkdir -p data && cp sncf.csv data/sncf.csv
           elif [ -f data/sncf.csv ]; then cp data/sncf.csv sncf.csv; echo "SNCF: copie locale"
           else echo "SNCF: indisponible"; : > sncf.csv; fi
-          python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv
+          Q='[out:csv(::lat,::lon,railway;false)][timeout:600];area["ISO3166-1"="FR"][admin_level=2]->.fr;(node["railway"="level_crossing"](area.fr);node["railway"="crossing"](area.fr););out;'
+          if curl -fsS --retry 3 --max-time 900 --data-urlencode "data=$Q" -o osm.tsv https://overpass-api.de/api/interpreter && [ $(wc -l < osm.tsv) -gt 5000 ]; then
+            echo "OSM: $(wc -l < osm.tsv) croisements"
+          elif curl -fsS --max-time 900 --data-urlencode "data=$Q" -o osm.tsv https://overpass.kumi.systems/api/interpreter && [ $(wc -l < osm.tsv) -gt 5000 ]; then
+            echo "OSM (miroir): $(wc -l < osm.tsv) croisements"
+          else echo "OSM indisponible"; : > osm.tsv; fi
+          python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv osm.tsv
 
       - name: Build S11 schema tiles
         run: |

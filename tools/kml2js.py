@@ -20,7 +20,8 @@ import xml.etree.ElementTree as ET
 
 src, zone_path, dst = sys.argv[1], sys.argv[2], sys.argv[3]
 corr_path = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] != "-" else None
-sncf_path = sys.argv[5] if len(sys.argv) > 5 else None
+sncf_path = sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] != "-" else None
+osm_path = sys.argv[6] if len(sys.argv) > 6 else None
 K = "{http://www.opengis.net/kml/2.2}"
 
 orig = []
@@ -270,6 +271,57 @@ print("classes des PN ajoutés :", Counter(o["cls"] for o in kept if o.get("src"
 print("classes des PN de la carte :", Counter(o.get("cls", "?") for o in kept if not o.get("src")).most_common(8))
 print(added, "PN ajoutés depuis les données SNCF", f"({close} à moins d'1 km d'un point existant ;",
       skipped_near, "ignorés car déjà présents à moins de 150 m)")
+# Snap the PN added from SNCF data onto the real road/rail intersection mapped in
+# OpenStreetMap (railway=level_crossing / crossing): SNCF positions can be off by
+# a few hundred metres. Only when one OSM crossing is clearly the closest.
+if osm_path:
+    osm = []
+    with open(osm_path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.strip().split("\t")
+            if len(parts) >= 2:
+                try:
+                    osm.append({"lat": float(parts[0]), "lon": float(parts[1])})
+                except ValueError:
+                    pass
+    print(len(osm), "passages à niveau OpenStreetMap")
+    og = {}
+    for c in osm:
+        og.setdefault((round(c["lat"], 2), round(c["lon"], 2)), []).append(c)
+    taken = set()
+    for o in kept:
+        if o.get("src") or not osm:
+            continue
+        # crossings already used by a point of the map are not candidates for an SNCF point
+        cell = (round(o["lat"], 2), round(o["lon"], 2))
+        for c in og.get(cell, []):
+            if km(o, c) < 0.06:
+                taken.add(id(c))
+    snapped = far = 0
+    for o in kept:
+        if not o.get("src"):
+            continue
+        cell = (round(o["lat"], 2), round(o["lon"], 2))
+        cands = sorted((km(o, c), c) for dl in (-0.01, 0, 0.01) for dn in (-0.01, 0, 0.01)
+                       for c in og.get((round(cell[0] + dl, 2), round(cell[1] + dn, 2)), []) if id(c) not in taken)
+        if not cands:
+            continue
+        d1, c1 = cands[0]
+        d2 = cands[1][0] if len(cands) > 1 else 99
+        if d1 < 0.02:
+            taken.add(id(c1))
+            continue
+        if d1 < 0.6 and d2 > 1.6 * d1 + 0.05:
+            if pn_num(o["n"]) == "230" and o["line"] == "650000":
+                print("PN 230 650000 :", round(o["lat"], 5), round(o["lon"], 5), "->", c1["lat"], c1["lon"], f"({d1 * 1000:.0f} m)")
+            o["lat"], o["lon"] = c1["lat"], c1["lon"]
+            o["snap"] = 1
+            taken.add(id(c1))
+            snapped += 1
+        elif d1 >= 0.6:
+            far += 1
+    print(snapped, "PN SNCF recalés sur le croisement OSM ;", far, "sans croisement OSM à moins de 600 m")
+
 communes = sorted({o.get("com", "") for o in kept + zone} - {""})
 cidx = {c: i + 1 for i, c in enumerate(communes)}
 data = {
@@ -281,7 +333,7 @@ data = {
         "k": [o.get("cls", "") for o in kept],
         "o": [o.get("obs", "") for o in kept],
         "c": [cidx.get(o.get("com", ""), 0) for o in kept],
-        "s": [o.get("src", 0) for o in kept],
+        "s": [(2 if o.get("snap") else 1) if o.get("src") else 0 for o in kept],
     },
     "com": [""] + communes,
     "z": [[z["n"], z["d"], round(z["lat"] * 1e5), round(z["lon"] * 1e5), z["line"], z["voie"],

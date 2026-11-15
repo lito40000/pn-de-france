@@ -398,7 +398,7 @@ function openSheet(i){
   $('note').textContent = p.note || ''; $('note').style.display = p.note ? 'block' : 'none';
   $('meta').style.display = (p.ligne !== '—' || p.pk !== '—') ? '' : 'none';
   const rows = [['Commune', p.com], ['Route', p.obs], ['Type', CLASSES[p.cls] || (p.cls ? 'Classe ' + p.cls : '')]].filter(r => r[1]);
-  if(p.sncf) rows.push(['Source', 'Données SNCF Réseau (absent de ta carte)']);
+  if(p.sncf) rows.push(['Source', 'Données SNCF Réseau (absent de ta carte)' + (p.snap ? ', position recalée sur le croisement route/voie' : '')]);
   $('info').innerHTML = rows.map(r => '<div><small>' + r[0] + '</small><span>' + r[1].replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</span></div>').join('');
   $('mLigne').textContent = p.ligne; $('mVoie').textContent = p.voie; $('mPk').textContent = p.pk;
   const ll = p.lat.toFixed(5) + ',' + p.lon.toFixed(5);
@@ -542,7 +542,7 @@ function useData(d){
   const n = d.pn.n, la = d.pn.la, lo = d.pn.lo;
   COM = d.com || [''];
   const K = d.pn.k || [], O = d.pn.o || [], C = d.pn.c || [], S = d.pn.s || [];
-  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name + ' ' + p.pk.replace('+', '.')); p.sncf = S[i] === 1; return extra(p, K[i], O[i], C[i]); });
+  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name + ' ' + p.pk.replace('+', '.')); p.sncf = S[i] >= 1; p.snap = S[i] === 2; return extra(p, K[i], O[i], C[i]); });
   if(d.z) PN = PN.concat(d.z.map(z => { const p = parseZone(z); return extra(p, p._x[0], p._x[1], p._x[2]); }));
   drawPoints();
   $('overlay').classList.add('hide');

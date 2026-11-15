@@ -113,6 +113,29 @@ with sync_playwright() as p:
     pg.screenshot(path="shots/8-satellite.png")
     pg.evaluate("setBase(0); 0")
     n = pg.evaluate("PN.length")
+
+    # Small phone: sheet of PN 229 / PN 230 (line 650000), navigation links present?
+    ctx2 = b.new_context(viewport={"width": 360, "height": 640}, device_scale_factor=2, has_touch=True)
+    p2 = ctx2.new_page()
+    p2.on("pageerror", lambda e: errors.append("small: " + str(e)))
+    p2.goto(page_url + "?nointro")
+    p2.wait_for_function("document.getElementById('overlay').classList.contains('hide')", timeout=30000)
+    p2.wait_for_timeout(1500)
+    for num in ("229", "230"):
+        r = p2.evaluate("""(num) => {
+          const i = PN.findIndex(p => p.ligne === '650000' && /^PN /.test(p.title) && p.title.split(' ')[1] === num);
+          if(i < 0) return 'introuvable';
+          goTo(i);
+          return i;
+        }""", num)
+        p2.wait_for_timeout(2500)
+        info = p2.evaluate("""() => { const s = document.getElementById('sheet'); const g = document.getElementById('nG'); const w = document.getElementById('nW');
+          const rg = g.getBoundingClientRect(), rw = w.getBoundingClientRect();
+          return {open: s.classList.contains('open'), title: document.getElementById('t').textContent, g: g.getAttribute('href'), w: w.getAttribute('href'),
+                  gVisible: rg.top >= 0 && rg.bottom <= innerHeight, wVisible: rw.top >= 0 && rw.bottom <= innerHeight, sheetTop: s.firstElementChild.getBoundingClientRect().top}; }""")
+        print("PN", num, "650000:", r, info)
+        p2.screenshot(path=f"shots/13-small-pn{num}.png")
+        p2.evaluate("closeSheet()")
     b.close()
 
 print("points:", n, "| sheet open after tap:", opened, "| title:", title)
