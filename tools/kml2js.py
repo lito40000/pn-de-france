@@ -308,6 +308,8 @@ if osm_path:
             continue
         d1, c1 = cands[0]
         d2 = cands[1][0] if len(cands) > 1 else 99
+        if pn_num(o["n"]) in ("230", "231", "232") and o["line"] == "650000":
+            print("diag", o["n"], [(round(d * 1000), c["lat"], c["lon"]) for d, c in cands[:4]])
         if d1 < 0.02:
             taken.add(id(c1))
             continue
