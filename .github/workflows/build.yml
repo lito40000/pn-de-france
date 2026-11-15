@@ -63,4 +63,6 @@ jobs:
         with:
           tag_name: v1.${{ github.run_number }}
           name: PN de France v1.${{ github.run_number }}
-          files: PN-de-France.apk
+          files: |
+            PN-de-France.apk
+            shots/*.png
