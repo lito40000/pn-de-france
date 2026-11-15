@@ -264,6 +264,9 @@ for x in sncf:
     kept.append({"n": f"{x['line']} {x['pks']} PN {k}", "lat": x["lat"], "lon": x["lon"], "line": x["line"],
                  "cls": x["cls"], "obs": x["obs"], "com": x["com"], "src": 1})
     added += 1
+from collections import Counter
+print("classes des PN ajoutés :", Counter(o["cls"] for o in kept if o.get("src")).most_common())
+print("classes des PN de la carte :", Counter(o.get("cls", "?") for o in kept if not o.get("src")).most_common(8))
 print(added, "PN ajoutés depuis les données SNCF", f"({close} à moins d'1 km d'un point existant ;",
       skipped_near, "ignorés car déjà présents à moins de 150 m)")
 communes = sorted({o.get("com", "") for o in kept + zone} - {""})
