@@ -368,7 +368,7 @@ let labelLayer = null;
 function updateLabels(){
   if(labelLayer){ map.removeLayer(labelLayer); labelLayer = null; }
   const zm = map.getZoom();
-  if(zm < 11) return;
+  if(zm < 12) return;
   const b = map.getBounds().pad(0.1), items = [], showPk = zm >= 15, size = zm >= 14 ? ' sm' : '';
   const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   for(let i = 0; i < PN.length && items.length < 250; i++){
