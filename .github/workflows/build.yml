@@ -25,6 +25,12 @@ jobs:
           else echo "SNCF: indisponible"; : > sncf.csv; fi
           python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv
 
+      - name: Build S11 schema tiles
+        run: |
+          sudo apt-get install -y -q poppler-utils >/dev/null
+          pip install -q pillow
+          python3 tools/build_s11.py
+
       - name: Download map libraries
         run: |
           mkdir -p app/src/main/assets/www/lib

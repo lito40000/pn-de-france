@@ -112,6 +112,25 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .lbl{position:absolute;left:12px;top:-11px;white-space:nowrap;font:700 12px/1 Inter,system-ui,sans-serif;color:#1b1b1b;background:#fff;border:1.5px solid #ff5a4e;border-radius:7px;padding:4px 6px;box-shadow:0 2px 6px #0004;pointer-events:none}
 .lbl span{font-weight:600;color:#555}
 .lbl.poi{border-color:#2b7de9;color:#123}
+
+.chips{position:absolute;z-index:1050;left:12px;right:12px;top:calc(66px + var(--safe-t));display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.doc{background:#1e5aa8;border-color:#1e5aa8;color:#fff}
+.chip-lbl{flex:none;color:#334;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-left:4px;background:#ffffffcc;padding:3px 7px;border-radius:8px}
+.results{top:104px!important}
+.panel,.viewer{position:fixed;inset:0;z-index:2500;background:#0f1922;display:none;flex-direction:column}
+.panel.open,.viewer.open{display:flex}
+.phead,.vhead{display:flex;align-items:center;gap:10px;padding:calc(14px + var(--safe-t)) 14px 12px;border-bottom:1px solid var(--line)}
+.phead b{font-size:18px}.phead .x{margin-left:auto}
+.vhead b{display:block;font-size:16px}.vhead small{color:#ffb02e;font-size:12px;font-weight:600}
+.panel input{margin:12px 14px 4px;height:44px;border-radius:12px;border:1px solid var(--line);background:#16222c;color:var(--ink);font:inherit;font-size:16px;padding:0 12px}
+.plist{overflow:auto;padding:8px 14px 24px;display:grid;gap:8px}
+.plist button{text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:#16222c;color:var(--ink);font:inherit;cursor:pointer}
+.plist button b{font-size:16px}.plist button span{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.warn{margin:12px 14px 4px;padding:12px;border-radius:12px;background:#3a2a0e;border:1px solid #7a5a1c;color:#ffd79a;font-size:14px;line-height:1.4}
+#vmap{flex:1;background:#fff}
 .credit{position:absolute;z-index:900;right:66px;bottom:calc(6px + var(--safe-b));font-size:10px;color:#5d7282}
 
 /* ---- intro animation ---- */
@@ -190,6 +209,25 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
     <div class="results" id="results"></div>
   </div>
 </div>
+<div class="chips" id="chips">
+  <button class="chip doc" id="openDocs"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg>Schémas S11</button>
+  <span class="chip-lbl">Ligne</span>
+  <button class="chip on" data-line="">Toutes</button>
+  <button class="chip" data-line="650000">650000</button>
+  <button class="chip" data-line="656000">656000</button>
+  <button class="chip" data-line="655000">655000</button>
+  <button class="chip" id="otherLine">Autre…</button>
+</div>
+
+<div class="panel" id="linePick"><div class="phead"><b>Choisir une ligne</b><button class="x" data-close="linePick">✕</button></div>
+  <input id="lineQ" type="search" inputmode="numeric" placeholder="Numéro de ligne, ex. 570000" autocomplete="off">
+  <div class="plist" id="lineList"></div></div>
+
+<div class="panel" id="docs"><div class="phead"><b>Schémas S11</b><button class="x" data-close="docs">✕</button></div>
+  <div class="warn">⚠️ Schémas S11 <b>non mis à jour</b> — copies non tenues à jour, à utiliser à titre indicatif uniquement. Document interne SNCF : ne pas diffuser.</div>
+  <div class="plist" id="docList"></div></div>
+
+<div class="viewer" id="viewer"><div class="vhead"><button class="x" id="vClose">‹</button><div><b id="vTitle"></b><small>S11 non mis à jour</small></div></div><div id="vmap"></div></div>
 
 <div class="ctrls" id="ctrls">
   <button id="zin" aria-label="Zoom avant">+</button>
@@ -233,6 +271,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/leaflet-maplibre-gl.js"></script>
 <script src="pn.js"></script>
+<script src="s11/index.js" onerror="window.S11=[]"></script>
 <script>
 
 const $ = id => document.getElementById(id);
@@ -314,7 +353,7 @@ function updateLabels(){
   const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   for(let i = 0; i < PN.length && items.length < 250; i++){
     const p = PN[i];
-    if(!b.contains([p.lat, p.lon])) continue;
+    if(!b.contains([p.lat, p.lon]) || (lineFilter && p.ligne !== lineFilter)) continue;
     items.push(L.marker([p.lat, p.lon], {interactive:false, keyboard:false,
       icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="lbl' + (p.kind === 'poi' ? ' poi' : '') + '">' + esc(p.title) + (p.ligne !== '—' ? ' <span>' + p.ligne + (showPk && p.pk !== '—' ? ' · PK ' + p.pk : '') + '</span>' : (showPk && p.pk !== '—' ? ' <span>PK ' + p.pk + '</span>' : '')) + '</div>'})}));
   }
@@ -363,25 +402,102 @@ function goTo(i){
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 let tmr;
 $('q').addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(search, 120); $('clear').style.display = $('q').value ? 'block' : 'none'; });
+$('q').addEventListener('focus', () => { if(lineFilter && !$('q').value) search(true); });
 $('q').addEventListener('keydown', e => { if(e.key === 'Enter'){ const b = $('results').querySelector('button'); if(b) b.click(); } });
 $('clear').onclick = () => { $('q').value = ''; $('clear').style.display = 'none'; $('results').style.display = 'none'; };
-function search(){
+function search(force){
   const q = norm($('q').value);
   const box = $('results');
-  if(!q){ box.style.display = 'none'; return; }
+  if(!q && !(lineFilter && force)){ box.style.display = 'none'; return; }
   const wantPN = /\bpn\s*(\S+)/.exec(q);
   const toks = q.replace(/\bpn\s*\S*/, '').split(' ').filter(Boolean);
-  const out = [];
-  for(let i = 0; i < PN.length && out.length < 40; i++){
+  let out = [];
+  const lim = lineFilter ? 1000 : 40;
+  for(let i = 0; i < PN.length && out.length < lim; i++){
     const p = PN[i];
+    if(lineFilter && p.ligne !== lineFilter) continue;
     if(wantPN){ const t = norm(p.title).match(/^pn\s+(\S+)/); if(!t || t[1] !== wantPN[1]) continue; }
     if(toks.every(t => p.key.includes(t))) out.push(i);
   }
-  box.innerHTML = out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + [PN[i].ligne !== '—' ? 'Ligne ' + PN[i].ligne : '', PN[i].voie !== '—' ? 'voie ' + PN[i].voie : '', PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '', PN[i].kind === 'poi' ? 'point d\'intérêt' : '', PN[i].com].filter(Boolean).join(' · ') + '</span></div></button>').join('')
-    : '<div class="empty">Aucun passage à niveau trouvé</div>';
+  if(lineFilter) out.sort((a, b) => pkNum(PN[a]) - pkNum(PN[b]));
+  const head = lineFilter ? '<div class="empty" style="padding:10px 14px">Ligne ' + lineFilter + ' · ' + out.length + ' résultat' + (out.length > 1 ? 's' : '') + ' (tri par PK)</div>' : '';
+  box.innerHTML = head + (out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + [PN[i].ligne !== '—' ? 'Ligne ' + PN[i].ligne : '', PN[i].voie !== '—' ? 'voie ' + PN[i].voie : '', PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '', PN[i].kind === 'poi' ? 'point d\'intérêt' : '', PN[i].com].filter(Boolean).join(' · ') + '</span></div></button>').join('')
+    : '<div class="empty">Aucun passage à niveau trouvé</div>');
   box.querySelectorAll('button').forEach(b => b.onclick = () => goTo(+b.dataset.i));
   box.style.display = 'block';
 }
+
+
+/* ---- line filter ---- */
+let lineFilter = '';
+const pkNum = p => { const m = String(p.pk).match(/(\d+)\+(\d+)/); return m ? +m[1] + m[2] / 1000 : 1e9; };
+function setChips(){
+  document.querySelectorAll('.chip[data-line]').forEach(c => c.classList.toggle('on', c.dataset.line === lineFilter));
+  let extraChip = document.querySelector('.chip[data-extra]');
+  if(lineFilter && !document.querySelector('.chip[data-line="' + lineFilter + '"]')){
+    if(!extraChip){ extraChip = document.createElement('button'); extraChip.className = 'chip'; extraChip.dataset.extra = '1'; $('otherLine').before(extraChip); extraChip.onclick = () => applyLine(extraChip.dataset.line); }
+    extraChip.dataset.line = lineFilter; extraChip.textContent = lineFilter; extraChip.classList.add('on');
+  } else if(extraChip && !lineFilter){ extraChip.classList.remove('on'); }
+}
+function applyLine(l){
+  lineFilter = l || '';
+  try { localStorage.setItem('line', lineFilter); } catch(e){}
+  closeSheet();
+  cluster.clearLayers();
+  const idx = [];
+  markers.forEach((m, i) => { if(!lineFilter || PN[i].ligne === lineFilter) idx.push(i); });
+  cluster.addLayers(idx.map(i => markers[i]));
+  setChips();
+  const nPN = idx.filter(i => PN[i].kind !== 'poi').length;
+  $('count').innerHTML = '<b>' + nPN.toLocaleString('fr-FR') + '</b> passages à niveau' + (lineFilter ? ' · ligne ' + lineFilter : '');
+  updateLabels();
+  if(lineFilter && idx.length){
+    map.fitBounds(L.latLngBounds(idx.map(i => [PN[i].lat, PN[i].lon])), {padding:[30, 30], maxZoom:13});
+    $('q').value = ''; $('clear').style.display = 'none';
+    search(true);
+  } else { $('results').style.display = 'none'; }
+}
+document.querySelectorAll('.chip[data-line]').forEach(c => c.onclick = () => applyLine(c.dataset.line));
+function lineStats(){
+  const st = {};
+  PN.forEach(p => { if(p.ligne !== '—' && p.kind !== 'poi') st[p.ligne] = (st[p.ligne] || 0) + 1; });
+  return Object.entries(st).sort((a, b) => a[0].localeCompare(b[0], 'fr', {numeric:true}));
+}
+let LINES = null;
+function renderLines(){
+  if(!LINES) LINES = lineStats();
+  const q = $('lineQ').value.replace(/\D/g, '');
+  const list = LINES.filter(([l]) => !q || l.includes(q)).slice(0, 200);
+  $('lineList').innerHTML = list.map(([l, n]) => '<button data-l="' + l + '"><b>Ligne ' + l + '</b><span>' + n + ' PN</span></button>').join('') || '<div class="empty">Aucune ligne</div>';
+  $('lineList').querySelectorAll('button').forEach(b => b.onclick = () => { $('linePick').classList.remove('open'); applyLine(b.dataset.l); });
+}
+$('otherLine').onclick = () => { $('linePick').classList.add('open'); $('lineQ').value = ''; renderLines(); setTimeout(() => $('lineQ').focus(), 50); };
+$('lineQ').addEventListener('input', renderLines);
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).classList.remove('open'));
+
+/* ---- S11 schemas ---- */
+let vmap = null;
+function openDocs(){
+  const S = window.S11 || [];
+  $('docList').innerHTML = S.length ? S.map((d, i) => '<button data-i="' + i + '"><b>' + d.title + '</b><span>' + d.sub + '</span></button>').join('') : '<div class="empty">Aucun schéma</div>';
+  $('docList').querySelectorAll('button').forEach(b => b.onclick = () => openViewer(S[+b.dataset.i]));
+  $('docs').classList.add('open');
+}
+function openViewer(d){
+  $('vTitle').textContent = d.title;
+  $('viewer').classList.add('open');
+  if(vmap){ vmap.remove(); vmap = null; }
+  vmap = L.map('vmap', {crs:L.CRS.Simple, minZoom:-2, maxZoom:d.maxZoom + 1.5, zoomSnap:0.25, attributionControl:false, zoomControl:false});
+  const b = L.latLngBounds(vmap.unproject([0, d.h], d.maxZoom), vmap.unproject([d.w, 0], d.maxZoom));
+  L.tileLayer('s11/' + d.id + '/{z}/{x}/{y}.webp', {bounds:b, minZoom:-2, minNativeZoom:0, maxNativeZoom:d.maxZoom, maxZoom:d.maxZoom + 1.5, noWrap:true, tileSize:256}).addTo(vmap);
+  vmap.setMaxBounds(b.pad(0.05));
+  const el = $('vmap'), H = el.clientHeight || 600;
+  const z = Math.min(d.maxZoom, d.maxZoom + Math.log2(H / d.h));
+  vmap.setView(vmap.unproject([Math.min(d.w / 2, (el.clientWidth || 400) / 2 * Math.pow(2, d.maxZoom - z)), d.h / 2], d.maxZoom), z, {animate:false});
+}
+function closeViewer(){ $('viewer').classList.remove('open'); if(vmap){ vmap.remove(); vmap = null; } }
+$('vClose').onclick = closeViewer;
+$('openDocs').onclick = openDocs;
 
 /* data */
 function useData(d){
@@ -393,6 +509,8 @@ function useData(d){
   drawPoints();
   $('overlay').classList.add('hide');
   if(window.startIntro) setTimeout(window.startIntro, 150);
+  let saved = ''; try { saved = localStorage.getItem('line') || ''; } catch(e){}
+  if(saved) setTimeout(() => { applyLine(saved); $('results').style.display = 'none'; }, 300);
 }
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const OFM = 'https://tiles.openfreemap.org/styles/';
@@ -489,7 +607,9 @@ function locate(){
 }
 $('loc').onclick = () => { if(meMarker){ map.flyTo(meMarker.getLatLng(), Math.max(map.getZoom(), 13), {duration:.6}); } else { firstFix = true; locate(); } };
 function loadData(){ useData(window.PN_DATA); }
-window.closeSheetIfOpen = () => { if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
+window.closeSheetIfOpen = () => {
+  if($('viewer').classList.contains('open')){ closeViewer(); return true; }
+  for(const id of ['docs', 'linePick']) if($(id).classList.contains('open')){ $(id).classList.remove('open'); return true; } if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
 
 
 /* intro */

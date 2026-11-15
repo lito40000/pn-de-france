@@ -54,6 +54,26 @@ with sync_playwright() as p:
     pg.fill("#q", "")
     pg.evaluate("document.getElementById('results').style.display='none'")
 
+    # Line chip
+    pg.evaluate("document.getElementById('results').style.display='none'")
+    pg.click(".chip[data-line='650000']")
+    pg.wait_for_timeout(2500)
+    print("line 650000 list:", pg.evaluate("document.querySelectorAll('#results button').length"))
+    pg.screenshot(path="shots/9-line.png")
+    pg.click(".chip[data-line='']")
+    pg.wait_for_timeout(1500)
+    # S11 schemas
+    pg.click("#openDocs")
+    pg.wait_for_timeout(500)
+    pg.screenshot(path="shots/10-docs.png")
+    pg.click("#docList button")
+    pg.wait_for_timeout(3000)
+    pg.screenshot(path="shots/11-viewer.png")
+    pg.evaluate("vmap.setZoom(vmap.getMaxZoom() - 1.5)")
+    pg.wait_for_timeout(2500)
+    pg.screenshot(path="shots/12-viewer-zoom.png")
+    pg.evaluate("closeSheetIfOpen(); closeSheetIfOpen()")
+
     # Town names readability
     pg.evaluate("map.setView([43.50, -0.85], 11, {animate:false})")
     pg.wait_for_timeout(6000)
