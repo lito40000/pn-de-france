@@ -37,7 +37,8 @@ with sync_playwright() as p:
     # tap a second and a third PN while the sheet is open (regression: only the first tap worked)
     seq = []
     for lat, lon in ((43.486567, -0.776934), (43.488704, -0.797957)):
-        pg.evaluate(f"map.setView([{lat}, {lon}], 15, {{animate:false}}); 0")
+        # put the PN in the upper part of the screen, above the open sheet
+        pg.evaluate(f"map.setView([{lat}, {lon}], 15, {{animate:false}}); map.panBy([0, 200], {{animate:false}}); 0")
         pg.wait_for_timeout(1500)
         q = pg.evaluate(f"(() => {{ const p = map.latLngToContainerPoint([{lat}, {lon}]); return [p.x, p.y]; }})()")
         pg.mouse.click(q[0], q[1])
@@ -51,6 +52,7 @@ with sync_playwright() as p:
 
     # Favourite + note on PN 286 (sheet currently open from the previous taps)
     pg.click("#favBtn"); pg.wait_for_timeout(200)
+    pg.click("#moreBtn"); pg.wait_for_timeout(200)
     pg.fill("#myNote", "portail code 1234"); pg.wait_for_timeout(700)
     print("favori:", pg.evaluate("[document.getElementById('favBtn').textContent, localStorage.getItem('fav')]"))
     pg.evaluate("closeSheet()")
