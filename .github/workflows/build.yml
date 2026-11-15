@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Prepare map data
+        env:
+          GH_TOKEN: ${{ github.token }}
         # Google blocks downloads from GitHub servers, so the KML export is kept in data/pn.kml.
         # SNCF Réseau open data is downloaded fresh (falls back to the copy in data/ if unreachable).
         run: |
@@ -24,11 +26,15 @@ jobs:
           elif [ -f data/sncf.csv ]; then cp data/sncf.csv sncf.csv; echo "SNCF: copie locale"
           else echo "SNCF: indisponible"; : > sncf.csv; fi
           Q='[out:csv(::lat,::lon,railway;false)][timeout:600];area["ISO3166-1"="FR"][admin_level=2]->.fr;(node["railway"="level_crossing"](area.fr);node["railway"="crossing"](area.fr););out;'
-          if curl -fsS --retry 3 --max-time 900 -A "PN-de-France/1.0 (app perso; build GitHub Actions)" --data-urlencode "data=$Q" -o osm.tsv https://overpass-api.de/api/interpreter && [ $(wc -l < osm.tsv) -gt 5000 ]; then
-            echo "OSM: $(wc -l < osm.tsv) croisements"; cp osm.tsv shots_osm.tsv || true
-          elif curl -fsS --max-time 900 -A "PN-de-France/1.0 (app perso; build GitHub Actions)" --data-urlencode "data=$Q" -o osm.tsv https://overpass.kumi.systems/api/interpreter && [ $(wc -l < osm.tsv) -gt 5000 ]; then
-            echo "OSM (miroir): $(wc -l < osm.tsv) croisements"
-          else echo "OSM indisponible"; : > osm.tsv; fi
+          UA="PN-de-France/1.0 (app perso; build GitHub Actions)"
+          ok=0
+          for srv in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass-api.de/api/interpreter; do
+            if curl -fsS --max-time 900 -A "$UA" --data-urlencode "data=$Q" -o osm.tsv "$srv" && [ $(wc -l < osm.tsv) -gt 30000 ]; then ok=1; echo "OSM: $(wc -l < osm.tsv) croisements ($srv)"; break; fi
+            echo "OSM: échec $srv"; sleep 30
+          done
+          if [ $ok = 0 ]; then
+            gh release download -R "$GITHUB_REPOSITORY" -p osm.tsv -O osm.tsv --clobber 2>/dev/null && echo "OSM: copie de la release précédente ($(wc -l < osm.tsv))" || { echo "OSM indisponible"; : > osm.tsv; }
+          fi
           python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv osm.tsv
 
       - name: Build S11 schema tiles
@@ -87,4 +93,5 @@ jobs:
           name: PN de France v1.${{ github.run_number }}
           files: |
             PN-de-France.apk
+            osm.tsv
             shots/*.png
