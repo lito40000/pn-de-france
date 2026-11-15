@@ -48,6 +48,13 @@ with sync_playwright() as p:
     pg.evaluate("map.setView([43.4843, -0.7701], 16, {animate:false})")
     pg.wait_for_timeout(6000)
     pg.screenshot(path="shots/6-streets.png")
+    pg.evaluate("map.setView([43.53, -0.95], 12, {animate:false})")
+    pg.wait_for_timeout(6000)
+    pg.screenshot(path="shots/7-rails.png")
+    pg.evaluate("setBase(1)")
+    pg.wait_for_timeout(7000)
+    pg.screenshot(path="shots/8-satellite.png")
+    pg.evaluate("setBase(0)")
     n = pg.evaluate("PN.length")
     b.close()
 

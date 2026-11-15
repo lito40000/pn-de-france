@@ -342,20 +342,44 @@ function boostLabels(gl, dark){
     } catch(e){}
   }
 }
-let baseIdx = 0, baseLayer = null;
+const OFM_TILES = 'https://tiles.openfreemap.org/planet';
+// Railways drawn bold on top of the base map (below the place names)
+function addRails(gl, dark){
+  const st = gl.getStyle();
+  let src = Object.keys(st.sources).find(k => st.sources[k].type === 'vector');
+  if(!src){ gl.addSource('omt', {type:'vector', url:OFM_TILES}); src = 'omt'; }
+  const before = (st.layers.find(l => l.type === 'symbol') || {}).id;
+  const main = ['all', ['==', ['get', 'class'], 'rail'],
+    ['!', ['in', ['coalesce', ['get', 'service'], ''], ['literal', ['yard', 'siding', 'spur', 'crossover']]]]];
+  const w = (a, b, c, d) => ['interpolate', ['exponential', 1.4], ['zoom'], 5, a, 9, b, 13, c, 18, d];
+  const add = (id, paint, filter) => { try { if(!gl.getLayer(id)) gl.addLayer({id, type:'line', source:src, 'source-layer':'transportation', filter:filter || main, layout:{'line-join':'round', 'line-cap':'butt'}, paint}, before); } catch(e){ console.warn(e); } };
+  add('pn-rail-glow', {'line-color':dark ? '#ffd166' : '#ffffff', 'line-opacity':0.9, 'line-width':w(2.5, 5, 9, 16)});
+  add('pn-rail-casing', {'line-color':dark ? '#f2b705' : '#1f2a33', 'line-width':w(1.6, 3.2, 6, 11)});
+  add('pn-rail-dash', {'line-color':'#ffffff', 'line-width':w(0.4, 1.2, 2.6, 5), 'line-dasharray':[2.5, 2.5]});
+}
+let baseIdx = 0, baseLayer = null, railOverlay = null;
 function setBase(i){
   baseIdx = i;
   if(baseLayer) map.removeLayer(baseLayer);
+  if(railOverlay){ map.removeLayer(railOverlay); railOverlay = null; }
   const b = BASES[i];
   if(b.gl && L.maplibreGL){
     baseLayer = L.maplibreGL({style:OFM + b.gl, attributionControl:false});
     baseLayer.addTo(map);
     const gl = baseLayer.getMaplibreMap();
-    const done = () => boostLabels(gl, b.gl === 'dark');
+    const done = () => { boostLabels(gl, b.gl === 'dark'); addRails(gl, b.gl === 'dark'); };
     if(gl.isStyleLoaded()) done(); else gl.once('styledata', () => setTimeout(done, 0));
   } else {
     const list = b.raster || ['World_Street_Map'];
     baseLayer = L.layerGroup(list.map(svc => L.tileLayer(ESRI + svc + '/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom:19, maxZoom:19, detectRetina:false}))).addTo(map);
+    if(L.maplibreGL){
+      if(!map.getPane('rails')){ const pane = map.createPane('rails'); pane.style.zIndex = 350; pane.style.pointerEvents = 'none'; }
+      railOverlay = L.maplibreGL({pane:'rails', interactive:false, attributionControl:false,
+        style:{version:8, sources:{omt:{type:'vector', url:OFM_TILES}}, layers:[]}}).addTo(map);
+      const g2 = railOverlay.getMaplibreMap();
+      const go = () => addRails(g2, true);
+      if(g2.isStyleLoaded()) go(); else g2.once('load', go);
+    }
   }
   map.getPane('overlayPane').style.zIndex = 450;
   $('layer').title = b.name;
