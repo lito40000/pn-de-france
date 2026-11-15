@@ -249,6 +249,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
     <button id="mOff" class="sec"><i>📥</i><div><b>Carte hors connexion</b><span>Télécharger la carte de ton secteur</span></div></button>
     <button id="mS11" class="sec"><i>📄</i><div><b>Schémas S11 non mis à jour</b><span>Puyoo – Mousserolles · Nay – Lacq · Ligne 650 000</span></div></button>
     <a class="sec" href="https://app.greenway.care/card-authenticated/card-credentials" target="_blank" rel="noopener"><i>⚡</i><div><b>Carte Greenway</b><span>Ouvre ta carte de recharge Greenway (connexion à ton compte)</span></div></a>
+    <a class="sec" href="https://carto.tchoo.net/" target="_blank" rel="noopener"><i>🚆</i><div><b>Carto Tchoo</b><span>Les trains en temps réel sur la carte du réseau</span></div></a>
     <div class="sech">Planning</div>
     <a class="sec sub" href="https://sncf.sharepoint.com/:x:/r/sites/INFRAPOLEAQUITAINE-UTM/CAT%20PUYOO/planning%202026.xlsx?d=w47a50dfbbcbb48b1982e66edc9d7b281&csf=1&web=1&e=40dLgP" target="_blank" rel="noopener"><i>📅</i><div><b>Planning 2026</b><span>CAT Puyoo · Excel SharePoint SNCF</span></div></a>
     <a class="sec sub" href="https://sncf.sharepoint.com/:x:/r/sites/INFRAPOLEAQUITAINE-UTM/CAT%20PUYOO/planning%202027.xlsx?d=w9e1e92f44ce84a29b5facf0535b0759c&csf=1&web=1&e=kpKu7H" target="_blank" rel="noopener"><i>📅</i><div><b>Planning 2027</b><span>CAT Puyoo · Excel SharePoint SNCF</span></div></a>
@@ -840,18 +841,25 @@ function loadBase(){
   $('layer').onclick = () => { setBase((baseIdx + 1) % BASES.length); $('count').textContent = 'Fond : ' + BASES[baseIdx].name; };
 }
 let meMarker = null, meAcc = null, firstFix = true;
-function locate(){
-  if(!navigator.geolocation){ return; }
-  navigator.geolocation.watchPosition(pos => {
-    const ll = [pos.coords.latitude, pos.coords.longitude];
-    if(!meMarker){
-      meAcc = L.circle(ll, {renderer:ptRenderer, radius:pos.coords.accuracy, color:'#2b8cff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
-      meMarker = L.marker(ll, {icon:L.divIcon({className:'', html:'<div class="me"></div>', iconSize:[18,18]}), interactive:false, zIndexOffset:1000}).addTo(map);
-    } else { meMarker.setLatLng(ll); meAcc.setLatLng(ll).setRadius(pos.coords.accuracy); }
-    if(firstFix){ firstFix = false; map.flyTo(ll, 12, {duration:.8}); }
-  }, err => { $('count').textContent = 'Position indisponible'; }, {enableHighAccuracy:true, maximumAge:10000});
+function onPos(lat, lon, acc){
+  const ll = [lat, lon];
+  if(!meMarker){
+    meAcc = L.circle(ll, {renderer:ptRenderer, radius:acc, color:'#2b8cff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
+    meMarker = L.marker(ll, {icon:L.divIcon({className:'', html:'<div class="me"></div>', iconSize:[18,18]}), interactive:false, zIndexOffset:1000}).addTo(map);
+  } else { meMarker.setLatLng(ll); meAcc.setLatLng(ll).setRadius(acc); }
+  if(firstFix){ firstFix = false; map.flyTo(ll, Math.max(map.getZoom(), 13), {duration:.8}); }
 }
-$('loc').onclick = () => { if(meMarker){ map.flyTo(meMarker.getLatLng(), Math.max(map.getZoom(), 13), {duration:.6}); } else { firstFix = true; locate(); } };
+window.onNativePos = (lat, lon, acc) => onPos(lat, lon, acc);
+window.onNativeLocErr = msg => { $('count').textContent = msg; };
+let locStarted = false;
+function locate(){
+  if(window.PNLoc){ PNLoc.start(); return; }       // Android app: native location
+  if(!navigator.geolocation || locStarted) return;
+  locStarted = true;
+  navigator.geolocation.watchPosition(pos => onPos(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+    err => { locStarted = false; $('count').textContent = 'Position indisponible'; }, {enableHighAccuracy:true, maximumAge:10000});
+}
+$('loc').onclick = () => { if(meMarker){ map.flyTo(meMarker.getLatLng(), Math.max(map.getZoom(), 14), {duration:.6}); } else { firstFix = true; $('count').textContent = 'Recherche de ta position…'; locate(); } };
 function loadData(){ useData(window.PN_DATA); }
 window.closeSheetIfOpen = () => {
   if($('viewer').classList.contains('open')){ closeViewer(); return true; }

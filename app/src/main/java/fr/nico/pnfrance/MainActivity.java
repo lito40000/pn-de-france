@@ -5,6 +5,10 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.webkit.JavascriptInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,6 +27,59 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback pendingGeo;
     private String pendingOrigin;
     private TileCache cache;
+    private static final int REQ_LOC_NATIVE = 2;
+    private LocationManager lm;
+    private boolean locWanted = false, locRunning = false;
+    private final LocationListener locListener = new LocationListener() {
+        @Override public void onLocationChanged(Location l) { sendLoc(l); }
+        @Override public void onProviderEnabled(String p) {}
+        @Override public void onProviderDisabled(String p) {}
+        @Override public void onStatusChanged(String p, int st, Bundle b) {}
+    };
+
+    /** Location for the web page, from Android directly (more reliable than the WebView's). */
+    public class LocBridge {
+        @JavascriptInterface
+        public void start() { runOnUiThread(() -> { locWanted = true; startLoc(); }); }
+    }
+
+    private void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
+
+    private void sendLoc(Location l) {
+        if (l == null) return;
+        js("window.onNativePos&&window.onNativePos(" + l.getLatitude() + "," + l.getLongitude() + "," + (l.hasAccuracy() ? l.getAccuracy() : 50) + ")");
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private void startLoc() {
+        if (!hasLocation()) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC_NATIVE);
+            return;
+        }
+        if (lm == null) lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        boolean any = false;
+        Location best = null;
+        for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+            try {
+                if (!lm.isProviderEnabled(p)) continue;
+                any = true;
+                Location last = lm.getLastKnownLocation(p);
+                if (last != null && (best == null || last.getTime() > best.getTime())) best = last;
+                if (!locRunning) lm.requestLocationUpdates(p, 2000, 3, locListener);
+            } catch (Exception ignored) {}
+        }
+        if (!any) { js("window.onNativeLocErr&&window.onNativeLocErr('Active la localisation (GPS) du téléphone')"); return; }
+        locRunning = true;
+        sendLoc(best);
+    }
+
+    private void stopLoc() {
+        if (lm != null && locRunning) { try { lm.removeUpdates(locListener); } catch (Exception ignored) {} }
+        locRunning = false;
+    }
+
+    @Override protected void onPause() { super.onPause(); stopLoc(); }
+    @Override protected void onResume() { super.onResume(); if (locWanted && web != null) startLoc(); }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -41,6 +98,7 @@ public class MainActivity extends Activity {
 
         cache = new TileCache(this);
         web.addJavascriptInterface(cache, "PNCache");
+        web.addJavascriptInterface(new LocBridge(), "PNLoc");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -99,6 +157,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == REQ_LOC_NATIVE) {
+            if (hasLocation()) startLoc();
+            else js("window.onNativeLocErr&&window.onNativeLocErr('Autorise la localisation pour PN de France dans les réglages du téléphone')");
+            return;
+        }
         if (code == REQ_LOC && pendingGeo != null) {
             pendingGeo.invoke(pendingOrigin, hasLocation(), false);
             pendingGeo = null;

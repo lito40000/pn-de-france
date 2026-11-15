@@ -245,7 +245,10 @@ for o in kept:
     m = ORIG_RE.match(o["n"])
     enrich(o, o["line"], pn_num(o["n"]))
 for z in zone:
-    enrich(z, z["line"] or None, pn_num(z["n"]))
+    x = enrich(z, z["line"] or None, pn_num(z["n"]))
+    if x and not re.search(r"PK\s*\d", z["d"]):   # precise point without PK: take the official one
+        z["d"] = ("PK " + x["pks"].replace("+", ".") + (" " + z["d"] if z["d"] else "")).strip()
+        print("PK officiel ajouté :", z["n"], z["d"])
 # a precise point near an SNCF PN counts as that PN; so does a map point within 50 m
 grid = {}
 for o in kept:
