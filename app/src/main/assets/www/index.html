@@ -60,6 +60,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 /* map controls */
 .ctrls{position:absolute;z-index:1000;right:12px;bottom:calc(24px + var(--safe-b));display:flex;flex-direction:column;gap:8px;transition:bottom .3s}
 .ctrls button{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink);font-size:22px;cursor:pointer;display:grid;place-items:center}
+.ctrls button.off{opacity:.55}.ctrls button.off svg{stroke-dasharray:2 2}
 .ctrls button:active{transform:scale(.95)}
 .count{position:absolute;z-index:1000;left:12px;bottom:calc(24px + var(--safe-b));padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--muted);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .count b{color:var(--ink)}
@@ -249,6 +250,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
   <button id="zin" aria-label="Zoom avant">+</button>
   <button id="zout" aria-label="Zoom arrière">−</button>
   <button id="loc" aria-label="Ma position"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button id="lblBtn" aria-label="Afficher / masquer les noms des PN"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5h11v2M8.5 5v13M6.5 18h4"/><path d="M14 12v-1.5h7V12M17.5 10.5V18M16 18h3"/></svg></button>
   <button id="layer" aria-label="Changer de fond"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
   <button id="home" aria-label="Toute la France"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
@@ -365,8 +367,17 @@ function drawPoints(){
 }
 
 let labelLayer = null;
+let labelsOn = true; try { labelsOn = localStorage.getItem('labels') !== '0'; } catch(e){}
+function toggleLabels(){
+  labelsOn = !labelsOn;
+  try { localStorage.setItem('labels', labelsOn ? '1' : '0'); } catch(e){}
+  $('lblBtn').classList.toggle('off', !labelsOn);
+  $('count').textContent = labelsOn ? 'Noms des PN affichés' : 'Noms des PN masqués';
+  updateLabels();
+}
 function updateLabels(){
   if(labelLayer){ map.removeLayer(labelLayer); labelLayer = null; }
+  if(!labelsOn) return;
   const zm = map.getZoom();
   if(zm < 12) return;
   const b = map.getBounds().pad(0.1), items = [], showPk = zm >= 15, size = zm >= 14 ? ' sm' : '';
@@ -521,6 +532,8 @@ function openViewer(d){
 }
 function closeViewer(){ $('viewer').classList.remove('open'); if(vmap){ vmap.remove(); vmap = null; } }
 $('vClose').onclick = closeViewer;
+$('lblBtn').onclick = toggleLabels;
+$('lblBtn').classList.toggle('off', !labelsOn);
 $('openMenu').onclick = () => $('menu').classList.add('open');
 $('mS11').onclick = () => { $('menu').classList.remove('open'); openDocs(); };
 
