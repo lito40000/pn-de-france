@@ -35,6 +35,7 @@ with sync_playwright() as p:
     opened = pg.evaluate("document.getElementById('sheet').classList.contains('open')")
     title = pg.evaluate("document.getElementById('t').textContent")
     pg.screenshot(path="shots/3-tap.png")
+    print("650000 count:", pg.evaluate("PN.filter(p => p.ligne === '650000').length"), "| sncf added:", pg.evaluate("PN.filter(p => p.sncf).length"))
 
     # Search by line number + PN
     pg.evaluate("closeSheet()")
@@ -43,7 +44,7 @@ with sync_playwright() as p:
     pg.screenshot(path="shots/4-search.png")
     found = pg.evaluate("document.querySelectorAll('#results button').length")
     print("results for '650000 PN 283':", found)
-    for q in ["pn 226 65000", "PN 23 656000", "656000 292+537"]:
+    for q in ["pn 226 65000", "PN 221 650000", "PN 23 656000", "656000 292+537", "orthez 650000"]:
         pg.fill("#q", q)
         pg.wait_for_timeout(600)
         print("results for %r:" % q, pg.evaluate("[...document.querySelectorAll('#results button')].map(b => b.innerText.replace(/\\n/g, ' ')).slice(0,3)"))

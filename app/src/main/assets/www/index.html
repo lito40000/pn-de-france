@@ -85,6 +85,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .meta small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
 .meta b{font-size:14px;font-weight:600;word-break:break-all}
 .note{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#2a1f10;border:1px solid #5a4220;color:#ffd79a;font-size:14px;white-space:pre-line}
+.info{display:grid;gap:6px;margin-top:10px;font-size:14px;color:var(--ink)}
+.info div{display:flex;gap:8px}.info small{flex:none;width:72px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;padding-top:2px}
 .nav{margin-top:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .nav a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:14px;text-decoration:none;color:#fff;font-weight:600;font-size:14px;border:1px solid transparent}
 .nav a.g{background:#1a73e8}
@@ -183,7 +185,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
   <div class="brand"><span class="dot"></span>PN <small>de France</small></div>
   <div class="search">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" type="search" placeholder="Rechercher : PN 96, ligne 272000…" autocomplete="off" enterkeyhint="search">
+    <input id="q" type="search" placeholder="Rechercher : PN, ligne, PK, commune…" autocomplete="off" enterkeyhint="search">
     <button class="clear" id="clear" aria-label="Effacer">×</button>
     <div class="results" id="results"></div>
   </div>
@@ -212,6 +214,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
     <div><small>Voie</small><b id="mVoie"></b></div>
     <div><small>PK</small><b id="mPk"></b></div>
   </div>
+  <div class="info" id="info"></div>
   <div class="nav">
     <a class="g" id="nG" target="_blank" rel="noopener">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>Google Maps</a>
@@ -247,14 +250,23 @@ function initMap(){
 }
 
 function parseName(n){
-  const m = n.match(/^(\d+)-(\w+)\s+(\d+)\+(\d+)\s+PN\s+(.+)$/);
+  const m = n.match(/^(\d+)(?:-(\w+))?\s+(\d+)\+(\d+)\s+PN\s+(.+)$/);
   if(!m) return {title:n, ligne:'—', voie:'—', pk:'—'};
   const est = /\(PK estimé\)/.test(m[5]);
-  return {title:'PN ' + m[5].replace(/\s*\(PK estimé\)/, ''), ligne:m[1], voie:m[2], pk:(est ? '≈ ' : '') + m[3] + '+' + m[4],
+  return {title:'PN ' + m[5].replace(/\s*\(PK estimé\)/, ''), ligne:m[1], voie:m[2] || '—', pk:(est ? '≈ ' : '') + m[3] + '+' + m[4],
     note:est ? 'PK estimé : ce point a été ajouté sur ta carte sans PK.' : ''};
 }
+const CLASSES = {'10':'Gardé sans barrières (agent)','11':'Gardé avec barrières','12':'Gardé avec barrières','13':'Gardé avec barrières','14':'Gardé avec barrières + piétons','15':'Gardé avec barrières + piétons','16':'Gardé avec barrières + piétons',
+  '17':'Barrières auto + feux (SAL 2)','18':'Barrières auto + feux + îlot (SAL 2)','19':'4 demi-barrières + feux (SAL 4)','20':'Sans barrières ni feux','21':'Feux sans barrières (SAL 0)',
+  '31':'Piétons sans portillons','32':'Piétons avec portillons','41':'Privé sans barrières','42':'Privé avec barrières','43':'Privé avec barrières','44':'Privé avec barrières','45':'Privé piétons sans portillons','46':'Privé piétons avec portillons'};
+let COM = [''];
+function extra(p, cls, obs, com){
+  p.cls = cls || ''; p.obs = obs || ''; p.com = COM[com || 0] || '';
+  p.key += ' ' + norm(p.com + ' ' + p.obs);
+  return p;
+}
 function parseZone(z){
-  const [name, desc, la, lo, line, voie] = z;
+  const [name, desc, la, lo, line, voie, cls, obs, com] = z;
   const isPN = /\bPN\s+\d+/i.test(name) || /^\d+$/.test(name);
   const mk = desc.match(/PK\s*(\d+)(?:[.,](\d+))?/i);
   const pk = mk ? mk[1] + (mk[2] ? '+' + mk[2].padEnd(3, '0') : '') : '—';
@@ -262,7 +274,7 @@ function parseZone(z){
   const title = /^\d+$/.test(name) ? 'PN ' + name : name;
   return {title, ligne:line || '—', voie:voie || '—', pk, note,
     kind:isPN ? 'zpn' : 'poi', name, lat:la / 1e5, lon:lo / 1e5,
-    key:norm(title + ' ' + desc + ' ' + (line || '') + ' ' + (line && voie ? line + '-' + voie : '') + ' ' + pk + ' ' + pk.replace('+', '.'))};
+    key:norm(title + ' ' + desc + ' ' + (line || '') + ' ' + (line && voie ? line + '-' + voie : '') + ' ' + pk + ' ' + pk.replace('+', '.')), _x:[cls, obs, com]};
 }
 
 function drawPoints(){
@@ -314,6 +326,9 @@ function openSheet(i){
   $('st').textContent = [p.ligne !== '—' ? 'Ligne ' + p.ligne : '', p.pk !== '—' ? 'PK ' + p.pk : '', p.kind === 'poi' ? 'Point d\'intérêt' : ''].filter(Boolean).join(' · ') || 'Passage à niveau';
   $('note').textContent = p.note || ''; $('note').style.display = p.note ? 'block' : 'none';
   $('meta').style.display = (p.ligne !== '—' || p.pk !== '—') ? '' : 'none';
+  const rows = [['Commune', p.com], ['Route', p.obs], ['Type', CLASSES[p.cls] || (p.cls ? 'Classe ' + p.cls : '')]].filter(r => r[1]);
+  if(p.sncf) rows.push(['Source', 'Données SNCF Réseau (absent de ta carte)']);
+  $('info').innerHTML = rows.map(r => '<div><small>' + r[0] + '</small><span>' + r[1].replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</span></div>').join('');
   $('mLigne').textContent = p.ligne; $('mVoie').textContent = p.voie; $('mPk').textContent = p.pk;
   const ll = p.lat.toFixed(5) + ',' + p.lon.toFixed(5);
   $('cc').textContent = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
@@ -362,7 +377,7 @@ function search(){
     if(wantPN){ const t = norm(p.title).match(/^pn\s+(\S+)/); if(!t || t[1] !== wantPN[1]) continue; }
     if(toks.every(t => p.key.includes(t))) out.push(i);
   }
-  box.innerHTML = out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + [PN[i].ligne !== '—' ? 'Ligne ' + PN[i].ligne : '', PN[i].voie !== '—' ? 'voie ' + PN[i].voie : '', PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '', PN[i].kind === 'poi' ? 'point d\'intérêt' : ''].filter(Boolean).join(' · ') + '</span></div></button>').join('')
+  box.innerHTML = out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + [PN[i].ligne !== '—' ? 'Ligne ' + PN[i].ligne : '', PN[i].voie !== '—' ? 'voie ' + PN[i].voie : '', PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '', PN[i].kind === 'poi' ? 'point d\'intérêt' : '', PN[i].com].filter(Boolean).join(' · ') + '</span></div></button>').join('')
     : '<div class="empty">Aucun passage à niveau trouvé</div>';
   box.querySelectorAll('button').forEach(b => b.onclick = () => goTo(+b.dataset.i));
   box.style.display = 'block';
@@ -371,8 +386,10 @@ function search(){
 /* data */
 function useData(d){
   const n = d.pn.n, la = d.pn.la, lo = d.pn.lo;
-  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name + ' ' + p.pk.replace('+', '.')); return p; });
-  if(d.z) PN = PN.concat(d.z.map(parseZone));
+  COM = d.com || [''];
+  const K = d.pn.k || [], O = d.pn.o || [], C = d.pn.c || [], S = d.pn.s || [];
+  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name + ' ' + p.pk.replace('+', '.')); p.sncf = S[i] === 1; return extra(p, K[i], O[i], C[i]); });
+  if(d.z) PN = PN.concat(d.z.map(z => { const p = parseZone(z); return extra(p, p._x[0], p._x[1], p._x[2]); }));
   drawPoints();
   $('overlay').classList.add('hide');
   if(window.startIntro) setTimeout(window.startIntro, 150);

@@ -1,12 +1,17 @@
 """Build app/src/main/assets/www/pn.js from the map exports.
 
-Usage: kml2js.py <france.kml> <zone.tsv> <out.js>
+Usage: kml2js.py <france.kml> <zone.tsv> <out.js> [corrections.tsv] [sncf.csv]
+
+- sncf.csv   : SNCF Réseau open data "liste-des-passages-a-niveau" (CSV export, ';').
+               Adds the PN missing from the map, fixes estimated PKs and brings the
+               commune, road and PN class for every PN it matches.
 
 - france.kml : Google My Maps export "TOUS LES PN DE FRANCE" (national list)
 - zone.tsv   : more precise points for one area (name|description|lat|lon),
                from the "PN" My Maps. Each PN in it replaces the national
                point with the same PN number within 5 km.
 """
+import csv
 import json
 import math
 import re
@@ -14,7 +19,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 src, zone_path, dst = sys.argv[1], sys.argv[2], sys.argv[3]
-corr_path = sys.argv[4] if len(sys.argv) > 4 else None
+corr_path = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] != "-" else None
+sncf_path = sys.argv[5] if len(sys.argv) > 5 else None
 K = "{http://www.opengis.net/kml/2.2}"
 
 orig = []
@@ -89,11 +95,68 @@ for z in zone:
     if best is not None and bd < 5:
         removed.add(best)
 
-ORIG_RE = re.compile(r"^(\d+)-(\w+)\s+(\d+)\+(\d+)\s+PN")
+ORIG_RE = re.compile(r"^(\d+)(?:-(\w+))?\s+(\d+)\+(\d+)\s+PN")
 for o in orig:
     m = ORIG_RE.match(o["n"])
     o["line"], o["voie"], o["pk"] = (m.group(1), m.group(2), int(m.group(3)) + int(m.group(4)) / 1000) if m else (None, None, None)
 
+
+# ---- SNCF Réseau open data ----
+sncf = []
+if sncf_path:
+    with open(sncf_path, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f, delimiter=";"):
+            if (r.get("mnemo") or "").strip() == "CLASSE 00":   # secondary id of a PN already listed
+                continue
+            try:
+                lat, lon = float(r["y_wgs84"]), float(r["x_wgs84"])
+            except (TypeError, ValueError):
+                continue
+            m = re.match(r"(\d+)\+(\d+)", (r.get("pk") or "").strip())
+            if not m:
+                continue
+            sncf.append({"line": r["code_ligne"].strip(), "lab": " ".join((r.get("libelle") or "").split()),
+                         "pk": int(m.group(1)) + int(m.group(2)) / 1000, "pks": f"{int(m.group(1))}+{m.group(2)}",
+                         "cls": (r.get("mnemo") or "").replace("CLASSE", "").strip(),
+                         "obs": (r.get("obstacle") or "").strip(),
+                         "com": re.sub(r"\s*\(\d+\)$", "", (r.get("saco_libelle_commune") or "").strip()),
+                         "lat": lat, "lon": lon, "used": False})
+    print(len(sncf), "PN dans les données SNCF")
+by_line_num = {}
+for x in sncf:
+    k = pn_num(x["lab"])
+    if k:
+        by_line_num.setdefault((x["line"], k), []).append(x)
+
+
+def sncf_match(line, num, pt, max_km=3.0):
+    best, bd = None, 1e9
+    if line:
+        for x in by_line_num.get((line, num), []):
+            d = km(pt, x)
+            if d < bd:
+                best, bd = x, d
+        return best if bd < max_km else None
+    for (l, k), xs in by_line_num.items():
+        if k != num:
+            continue
+        for x in xs:
+            d = km(pt, x)
+            if d < bd:
+                best, bd = x, d
+    return best if bd < max_km else None
+
+
+# Points added by hand without line/PK: take them from SNCF when the PN is known there
+for o in orig:
+    if o["line"] or not sncf:
+        continue
+    k = pn_num(o["n"])
+    x = sncf_match(None, k, o, 2.0) if k else None
+    if x:
+        o["n"] = f"{x['line']} {x['pks']} PN {k}"
+        o["line"], o["voie"], o["pk"] = x["line"], "", x["pk"]
+        print("ligne/PK officiels :", o["n"])
 
 # National points without line/PK in their name (added by hand): take the line from the
 # nearest national points and estimate the PK between the two closest ones on that line.
@@ -166,14 +229,54 @@ for z, line in zip(zone, fixed):
         z["voie"] = z["voie"] or "1"
 
 kept = [o for i, o in enumerate(orig) if i not in removed]
+
+# Enrich with SNCF info and add the PN missing from the map
+def enrich(pt, line, num):
+    x = sncf_match(line, num, pt) if (num and sncf) else None
+    if x:
+        x["used"] = True
+        pt["cls"], pt["obs"], pt["com"] = x["cls"], x["obs"], x["com"]
+    return x
+
+for o in kept:
+    m = ORIG_RE.match(o["n"])
+    enrich(o, o["line"], pn_num(o["n"]))
+for z in zone:
+    enrich(z, z["line"] or None, pn_num(z["n"]))
+# a precise point near an SNCF PN counts as that PN; so does a map point within 50 m
+grid = {}
+for o in kept:
+    grid.setdefault((round(o["lat"], 2), round(o["lon"], 2)), []).append(o)
+added = 0
+for x in sncf:
+    if x["used"]:
+        continue
+    cell = (round(x["lat"], 2), round(x["lon"], 2))
+    near = [o for dl in (-0.01, 0, 0.01) for dn in (-0.01, 0, 0.01)
+            for o in grid.get((round(cell[0] + dl, 2), round(cell[1] + dn, 2)), [])]
+    if any(km(x, z) < 0.15 for z in zone) or any(km(x, o) < 0.05 for o in near):
+        continue
+    k = pn_num(x["lab"]) or x["lab"]
+    kept.append({"n": f"{x['line']} {x['pks']} PN {k}", "lat": x["lat"], "lon": x["lon"], "line": x["line"],
+                 "cls": x["cls"], "obs": x["obs"], "com": x["com"], "src": 1})
+    added += 1
+print(added, "PN ajoutés depuis les données SNCF")
+communes = sorted({o.get("com", "") for o in kept + zone} - {""})
+cidx = {c: i + 1 for i, c in enumerate(communes)}
 data = {
     "v": 2,
     "pn": {
         "n": [o["n"] for o in kept],
         "la": [round(o["lat"] * 1e5) for o in kept],
         "lo": [round(o["lon"] * 1e5) for o in kept],
+        "k": [o.get("cls", "") for o in kept],
+        "o": [o.get("obs", "") for o in kept],
+        "c": [cidx.get(o.get("com", ""), 0) for o in kept],
+        "s": [o.get("src", 0) for o in kept],
     },
-    "z": [[z["n"], z["d"], round(z["lat"] * 1e5), round(z["lon"] * 1e5), z["line"], z["voie"]] for z in zone],
+    "com": [""] + communes,
+    "z": [[z["n"], z["d"], round(z["lat"] * 1e5), round(z["lon"] * 1e5), z["line"], z["voie"],
+           z.get("cls", ""), z.get("obs", ""), cidx.get(z.get("com", ""), 0)] for z in zone],
 }
 with open(dst, "w", encoding="utf-8") as f:
     f.write("window.PN_DATA=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";")

@@ -15,8 +15,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Prepare map data
-        # Google blocks downloads from GitHub servers, so the KML export is kept in data/pn.kml
-        run: python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv
+        # Google blocks downloads from GitHub servers, so the KML export is kept in data/pn.kml.
+        # SNCF Réseau open data is downloaded fresh (falls back to the copy in data/ if unreachable).
+        run: |
+          URL="https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/liste-des-passages-a-niveau/exports/csv?delimiter=%3B&select=code_ligne,pk,libelle,mnemo,obstacle,saco_libelle_commune,x_wgs84,y_wgs84"
+          if curl -fsSL --retry 3 -o sncf.csv "$URL" && [ $(wc -l < sncf.csv) -gt 10000 ]; then
+            echo "SNCF: $(wc -l < sncf.csv) lignes"; mkdir -p data && cp sncf.csv data/sncf.csv
+          elif [ -f data/sncf.csv ]; then cp data/sncf.csv sncf.csv; echo "SNCF: copie locale"
+          else echo "SNCF: indisponible"; : > sncf.csv; fi
+          python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv
 
       - name: Download map libraries
         run: |
