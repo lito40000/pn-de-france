@@ -124,10 +124,11 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
   <button id="zin" aria-label="Zoom avant">+</button>
   <button id="zout" aria-label="Zoom arrière">−</button>
   <button id="loc" aria-label="Ma position"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button id="layer" aria-label="Changer de fond"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
   <button id="home" aria-label="Toute la France"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 <div class="count" id="count">Chargement…</div>
-<div class="credit">© OpenStreetMap © CARTO</div>
+<div class="credit">Fond © Esri, HERE, Garmin, OSM</div>
 
 <div class="sheet" id="sheet"><div class="in">
   <div class="grab"></div>
@@ -267,8 +268,25 @@ function useData(d){
   drawPoints();
   $('overlay').classList.add('hide');
 }
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const BASES = [
+  {name:'Sombre', layers:[[ 'Canvas/World_Dark_Gray_Base', 16 ], [ 'Canvas/World_Dark_Gray_Reference', 16 ]]},
+  {name:'Plan', layers:[[ 'World_Street_Map', 19 ]]},
+  {name:'Satellite', layers:[[ 'World_Imagery', 19 ], [ 'Reference/World_Boundaries_and_Places', 19 ]]}
+];
+let baseIdx = 0, baseGroup = null;
+function setBase(i){
+  baseIdx = i;
+  if(baseGroup) map.removeLayer(baseGroup);
+  baseGroup = L.layerGroup(BASES[i].layers.map(([svc, nz]) =>
+    L.tileLayer(ESRI + svc + '/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom:nz, maxZoom:19}))).addTo(map);
+  $('layer').title = BASES[i].name;
+  try { localStorage.setItem('base', i); } catch(e){}
+}
 function loadBase(){
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:19, detectRetina:true}).addTo(map);
+  let i = 0; try { i = +(localStorage.getItem('base') || 0) % BASES.length; } catch(e){}
+  setBase(i);
+  $('layer').onclick = () => { setBase((baseIdx + 1) % BASES.length); $('count').textContent = 'Fond : ' + BASES[baseIdx].name; };
 }
 let meMarker = null, meAcc = null, firstFix = true;
 function locate(){
