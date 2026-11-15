@@ -132,6 +132,10 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .plist{overflow:auto;padding:8px 14px 24px;display:grid;gap:8px}
 .plist button{text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:#16222c;color:var(--ink);font:inherit;cursor:pointer}
 .plist button b{font-size:16px}.plist button span{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.plist .sec{display:flex;gap:12px;align-items:center;text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:#16222c;color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
+.plist .sec i{font-style:normal;font-size:22px;width:30px;text-align:center}
+.plist .sec.sub{margin-left:18px}
+.sech{margin:10px 2px 0;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.8px}
 .warn{margin:12px 14px 4px;padding:12px;border-radius:12px;background:#3a2a0e;border:1px solid #7a5a1c;color:#ffd79a;font-size:14px;line-height:1.4}
 #vmap{flex:1;background:#fff}
 .credit{position:absolute;z-index:900;right:66px;bottom:calc(6px + var(--safe-b));font-size:10px;color:#5d7282}
@@ -213,13 +217,22 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
   </div>
 </div>
 <div class="chips" id="chips">
-  <button class="chip doc" id="openDocs"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg>Schémas S11</button>
+  <button class="chip doc" id="openMenu"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Sections</button>
   <button class="chip line" id="lineBtn"><span id="lineLbl">Ligne : toutes</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
 </div>
 
 <div class="panel" id="linePick"><div class="phead"><b>Sélectionner la ligne</b><button class="x" data-close="linePick">✕</button></div>
   <input id="lineQ" type="search" inputmode="numeric" placeholder="Numéro de ligne, ex. 570000" autocomplete="off">
   <div class="plist" id="lineList"></div></div>
+
+<div class="panel" id="menu"><div class="phead"><b>Sections</b><button class="x" data-close="menu">✕</button></div>
+  <div class="plist">
+    <button id="mS11" class="sec"><i>📄</i><div><b>Schémas S11 non mis à jour</b><span>Puyoo – Mousserolles · Nay – Lacq · Ligne 650 000</span></div></button>
+    <a class="sec" href="https://app.greenway.care/card-authenticated/card-credentials" target="_blank" rel="noopener"><i>⚡</i><div><b>Carte Greenway</b><span>Ouvre ta carte de recharge Greenway (connexion à ton compte)</span></div></a>
+    <div class="sech">Planning</div>
+    <a class="sec sub" href="https://sncf.sharepoint.com/:x:/r/sites/INFRAPOLEAQUITAINE-UTM/CAT%20PUYOO/planning%202026.xlsx?d=w47a50dfbbcbb48b1982e66edc9d7b281&csf=1&web=1&e=40dLgP" target="_blank" rel="noopener"><i>📅</i><div><b>Planning 2026</b><span>CAT Puyoo · Excel SharePoint SNCF</span></div></a>
+    <a class="sec sub" href="https://sncf.sharepoint.com/:x:/r/sites/INFRAPOLEAQUITAINE-UTM/CAT%20PUYOO/planning%202027.xlsx?d=w9e1e92f44ce84a29b5facf0535b0759c&csf=1&web=1&e=kpKu7H" target="_blank" rel="noopener"><i>📅</i><div><b>Planning 2027</b><span>CAT Puyoo · Excel SharePoint SNCF</span></div></a>
+  </div></div>
 
 <div class="panel" id="docs"><div class="phead"><b>Schémas S11</b><button class="x" data-close="docs">✕</button></div>
   <div class="warn">⚠️ Schémas S11 <b>non mis à jour</b> — copies non tenues à jour, à utiliser à titre indicatif uniquement. Document interne SNCF : ne pas diffuser.</div>
@@ -496,7 +509,8 @@ function openViewer(d){
 }
 function closeViewer(){ $('viewer').classList.remove('open'); if(vmap){ vmap.remove(); vmap = null; } }
 $('vClose').onclick = closeViewer;
-$('openDocs').onclick = openDocs;
+$('openMenu').onclick = () => $('menu').classList.add('open');
+$('mS11').onclick = () => { $('menu').classList.remove('open'); openDocs(); };
 
 /* data */
 function useData(d){
@@ -608,7 +622,7 @@ $('loc').onclick = () => { if(meMarker){ map.flyTo(meMarker.getLatLng(), Math.ma
 function loadData(){ useData(window.PN_DATA); }
 window.closeSheetIfOpen = () => {
   if($('viewer').classList.contains('open')){ closeViewer(); return true; }
-  for(const id of ['docs', 'linePick']) if($(id).classList.contains('open')){ $(id).classList.remove('open'); return true; } if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
+  for(const id of ['docs', 'linePick', 'menu']) if($(id).classList.contains('open')){ $(id).classList.remove('open'); return true; } if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
 
 
 /* intro */

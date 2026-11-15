@@ -72,7 +72,10 @@ with sync_playwright() as p:
     pg.evaluate("applyLine('')")
     pg.wait_for_timeout(1200)
     # S11 schemas
-    pg.click("#openDocs")
+    pg.click("#openMenu")
+    pg.wait_for_timeout(500)
+    pg.screenshot(path="shots/10a-menu.png")
+    pg.click("#mS11")
     pg.wait_for_timeout(500)
     pg.screenshot(path="shots/10-docs.png")
     pg.click("#docList button")
