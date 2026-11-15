@@ -16,7 +16,7 @@ jobs:
 
       - name: Prepare map data
         # Google blocks downloads from GitHub servers, so the KML export is kept in data/pn.kml
-        run: python3 tools/kml2js.py data/pn.kml app/src/main/assets/www/pn.js
+        run: python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js
 
       - name: Download map libraries
         run: |
@@ -25,6 +25,18 @@ jobs:
           curl -fsSLO https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js
           curl -fsSLO https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css
           curl -fsSLO https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js
+
+      - name: Smoke test (headless Chrome)
+        continue-on-error: true
+        run: |
+          pip install -q playwright
+          python3 tools/smoke.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
 
       - uses: actions/setup-java@v4
         with:

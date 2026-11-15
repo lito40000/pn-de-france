@@ -83,7 +83,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .meta div{background:#0f1922;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .meta small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
 .meta b{font-size:14px;font-weight:600;word-break:break-all}
-.nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.note{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#2a1f10;border:1px solid #5a4220;color:#ffd79a;font-size:14px;white-space:pre-line}
+.nav{margin-top:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .nav a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:14px;text-decoration:none;color:#fff;font-weight:600;font-size:14px;border:1px solid transparent}
 .nav a.g{background:#1a73e8}
 .nav a.w{background:#33ccff;color:#062433}
@@ -104,6 +105,10 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .box .btn{margin-top:10px;padding:10px 16px;border-radius:12px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .leaflet-tile{visibility:inherit}.leaflet-tile-pane{z-index:200}.leaflet-tile-container{pointer-events:none}.leaflet-tile{user-select:none;-webkit-user-drag:none;border:0;max-width:none!important;max-height:none!important}.leaflet-fade-anim .leaflet-tile{will-change:opacity}.leaflet-fade-anim .leaflet-tile-loaded{opacity:1}
 .me{width:18px;height:18px;border-radius:50%;background:#2b8cff;border:3px solid #fff;box-shadow:0 0 0 8px #2b8cff33}
+.base-0{filter:contrast(1.08) saturate(1.1)}
+#map{background:#e9e5dc!important}
+.lbl{position:absolute;left:12px;top:-11px;white-space:nowrap;font:700 12px/1 Inter,system-ui,sans-serif;color:#1b1b1b;background:#fff;border:1.5px solid #ff5a4e;border-radius:7px;padding:4px 6px;box-shadow:0 2px 6px #0004;pointer-events:none}
+.lbl.poi{border-color:#2b7de9;color:#123}
 .credit{position:absolute;z-index:900;right:66px;bottom:calc(6px + var(--safe-b));font-size:10px;color:#5d7282}
 </style>
 </head>
@@ -137,7 +142,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
     <div><h2 id="t"></h2><p id="st"></p></div>
     <button class="x" id="close" aria-label="Fermer">✕</button>
   </div>
-  <div class="meta">
+  <p class="note" id="note"></p>
+  <div class="meta" id="meta">
     <div><small>Ligne</small><b id="mLigne"></b></div>
     <div><small>Voie</small><b id="mVoie"></b></div>
     <div><small>PK</small><b id="mPk"></b></div>
@@ -162,7 +168,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 
 const $ = id => document.getElementById(id);
 const FR_BOUNDS = [[41.2, -5.3], [51.2, 9.7]];
-let map, cluster, PN = [], markers = [], selected = null, selRing = null;
+let openedAt = 0, map, cluster, PN = [], markers = [], selected = null, selRing = null;
 
 function initMap(){
   map = L.map('map', {zoomControl:false, attributionControl:false, preferCanvas:true, minZoom:5, maxZoom:19,
@@ -171,13 +177,22 @@ function initMap(){
   $('zin').onclick = () => map.zoomIn();
   $('zout').onclick = () => map.zoomOut();
   $('home').onclick = () => { closeSheet(); map.flyToBounds(FR_BOUNDS, {duration:.8}); };
-  map.on('click', closeSheet);
+  map.on('click', () => { if(Date.now() - openedAt > 400) closeSheet(); });
 }
 
 function parseName(n){
   const m = n.match(/^(\d+)-(\w+)\s+(\d+)\+(\d+)\s+PN\s+(.+)$/);
   if(!m) return {title:n, ligne:'—', voie:'—', pk:'—'};
   return {title:'PN ' + m[5], ligne:m[1], voie:m[2], pk:m[3] + '+' + m[4]};
+}
+function parseZone(z){
+  const [name, desc, la, lo] = z;
+  const isPN = /\bPN\s+\d+/i.test(name) || /^\d+$/.test(name);
+  const mk = desc.match(/PK\s*(\d+)(?:[.,](\d+))?/i);
+  const pk = mk ? mk[1] + (mk[2] ? '+' + mk[2].padEnd(3, '0') : '') : '—';
+  const note = desc.replace(/^PK\s*[\d.,]+\s*/i, '').replace(/^\(\s*|\s*\)$/g, '').trim();
+  return {title:/^\d+$/.test(name) ? 'PN ' + name : name, ligne:'—', voie:'—', pk, note,
+    kind:isPN ? 'zpn' : 'poi', name, lat:la / 1e5, lon:lo / 1e5, key:norm(name + ' ' + desc)};
 }
 
 function drawPoints(){
@@ -194,19 +209,40 @@ function drawPoints(){
     }
   });
   markers = PN.map((p, i) => {
-    const m = L.circleMarker([p.lat, p.lon], {renderer:r, radius:7, color:'#fff', weight:2, fillColor:'#ff5a4e', fillOpacity:1});
-    m.on('click', e => { L.DomEvent.stopPropagation(e); openSheet(i); });
+    const poi = p.kind === 'poi';
+    const m = L.circleMarker([p.lat, p.lon], {renderer:r, radius:poi ? 6 : 8, color:'#fff', weight:2.5,
+      fillColor:poi ? '#2b7de9' : (p.kind === 'zpn' ? '#e8261b' : '#ff5a4e'), fillOpacity:1, bubblingMouseEvents:false});
+    m._pnIdx = i;
     return m;
   });
+  cluster.on('click', e => { if(e.layer && e.layer._pnIdx != null){ if(e.originalEvent) L.DomEvent.stop(e.originalEvent); openSheet(e.layer._pnIdx); } });
   cluster.addLayers(markers);
   map.addLayer(cluster);
-  $('count').innerHTML = '<b>' + PN.length.toLocaleString('fr-FR') + '</b> passages à niveau';
+  map.on('moveend zoomend', updateLabels);
+  updateLabels();
+  const nPN = PN.filter(p => p.kind !== 'poi').length;
+  $('count').innerHTML = '<b>' + nPN.toLocaleString('fr-FR') + '</b> passages à niveau';
 }
 
+let labelLayer = null;
+function updateLabels(){
+  if(labelLayer){ map.removeLayer(labelLayer); labelLayer = null; }
+  if(map.getZoom() < 13) return;
+  const b = map.getBounds().pad(0.1), items = [];
+  for(let i = 0; i < PN.length && items.length < 250; i++){
+    const p = PN[i];
+    if(!b.contains([p.lat, p.lon])) continue;
+    items.push(L.marker([p.lat, p.lon], {interactive:false, keyboard:false,
+      icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="lbl' + (p.kind === 'poi' ? ' poi' : '') + '">' + p.title.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div>'})}));
+  }
+  labelLayer = L.layerGroup(items).addTo(map);
+}
 function openSheet(i){
-  const p = PN[i]; selected = i;
+  const p = PN[i]; selected = i; openedAt = Date.now();
   $('t').textContent = p.title;
-  $('st').textContent = 'Ligne ' + p.ligne + ' · PK ' + p.pk;
+  $('st').textContent = p.kind === 'pn' ? 'Ligne ' + p.ligne + ' · PK ' + p.pk : (p.pk !== '—' ? 'PK ' + p.pk : (p.kind === 'poi' ? 'Point d\'intérêt' : 'Passage à niveau'));
+  $('note').textContent = p.note || ''; $('note').style.display = p.note ? 'block' : 'none';
+  $('meta').style.display = p.kind === 'pn' ? '' : 'none';
   $('mLigne').textContent = p.ligne; $('mVoie').textContent = p.voie; $('mPk').textContent = p.pk;
   const ll = p.lat.toFixed(5) + ',' + p.lon.toFixed(5);
   $('cc').textContent = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
@@ -255,7 +291,7 @@ function search(){
     if(wantPN && norm(p.title) !== 'pn ' + wantPN[1]) continue;
     if(toks.every(t => p.key.includes(t))) out.push(i);
   }
-  box.innerHTML = out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>Ligne ' + PN[i].ligne + ' · voie ' + PN[i].voie + ' · PK ' + PN[i].pk + '</span></div></button>').join('')
+  box.innerHTML = out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + (PN[i].kind === 'pn' ? 'Ligne ' + PN[i].ligne + ' · voie ' + PN[i].voie + ' · PK ' + PN[i].pk : (PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '') + (PN[i].kind === 'poi' ? ' · point d\'intérêt' : ' · précis')) + '</span></div></button>').join('')
     : '<div class="empty">Aucun passage à niveau trouvé</div>';
   box.querySelectorAll('button').forEach(b => b.onclick = () => goTo(+b.dataset.i));
   box.style.display = 'block';
@@ -264,27 +300,28 @@ function search(){
 /* data */
 function useData(d){
   const n = d.pn.n, la = d.pn.la, lo = d.pn.lo;
-  PN = n.map((name, i) => { const p = parseName(name); p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name); return p; });
+  PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name); return p; });
+  if(d.z) PN = PN.concat(d.z.map(parseZone));
   drawPoints();
   $('overlay').classList.add('hide');
 }
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const BASES = [
-  {name:'Sombre', layers:[[ 'Canvas/World_Dark_Gray_Base', 16 ], [ 'Canvas/World_Dark_Gray_Reference', 16 ]]},
   {name:'Plan', layers:[[ 'World_Street_Map', 19 ]]},
-  {name:'Satellite', layers:[[ 'World_Imagery', 19 ], [ 'Reference/World_Boundaries_and_Places', 19 ]]}
+  {name:'Satellite', layers:[[ 'World_Imagery', 19 ], [ 'Reference/World_Boundaries_and_Places', 19 ], [ 'Reference/World_Transportation', 19 ]]},
+  {name:'Sombre', layers:[[ 'Canvas/World_Dark_Gray_Base', 16 ], [ 'Canvas/World_Dark_Gray_Reference', 16 ]]}
 ];
 let baseIdx = 0, baseGroup = null;
 function setBase(i){
   baseIdx = i;
   if(baseGroup) map.removeLayer(baseGroup);
   baseGroup = L.layerGroup(BASES[i].layers.map(([svc, nz]) =>
-    L.tileLayer(ESRI + svc + '/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom:nz, maxZoom:19}))).addTo(map);
+    L.tileLayer(ESRI + svc + '/MapServer/tile/{z}/{y}/{x}', {tileSize:512, zoomOffset:-1, maxNativeZoom:nz + 1, maxZoom:19, className:'base-' + i}))).addTo(map);
   $('layer').title = BASES[i].name;
-  try { localStorage.setItem('base', i); } catch(e){}
+  try { localStorage.setItem('base2', i); } catch(e){}
 }
 function loadBase(){
-  let i = 0; try { i = +(localStorage.getItem('base') || 0) % BASES.length; } catch(e){}
+  let i = 0; try { i = +(localStorage.getItem('base2') || 0) % BASES.length; } catch(e){}
   setBase(i);
   $('layer').onclick = () => { setBase((baseIdx + 1) % BASES.length); $('count').textContent = 'Fond : ' + BASES[baseIdx].name; };
 }
