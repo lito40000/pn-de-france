@@ -374,7 +374,7 @@ function updateLabels(){
   for(let i = 0; i < PN.length && items.length < 250; i++){
     const p = PN[i];
     if(!b.contains([p.lat, p.lon]) || (lineFilter && p.ligne !== lineFilter)) continue;
-    if(markers[i] && cluster.getVisibleParent(markers[i]) !== markers[i]) continue;  // still inside a cluster
+    if(markers[i] && !map.hasLayer(markers[i])) continue;  // still inside a cluster
     items.push(L.marker([p.lat, p.lon], {interactive:false, keyboard:false,
       icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="lbl' + size + (p.kind === 'poi' ? ' poi' : '') + '">' + esc(p.title) + (p.ligne !== '—' ? ' <span>' + p.ligne + (showPk && p.pk !== '—' ? ' · PK ' + p.pk : '') + '</span>' : (showPk && p.pk !== '—' ? ' <span>PK ' + p.pk + '</span>' : '')) + '</div>'})}));
   }
