@@ -93,6 +93,9 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .nav a.w{background:#33ccff;color:#062433}
 .nav a.a{background:#22323f;border-color:#34495a}
 .nav a:active{transform:scale(.97)}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.views a{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px;border-radius:12px;border:1px solid #34495a;background:#1b2833;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+.views a:active{transform:scale(.97)}
 .coords{margin-top:10px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 .coords code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
 .coords button{margin-left:auto;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
@@ -109,7 +112,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .leaflet-tile{visibility:inherit}.leaflet-tile-pane{z-index:200}.leaflet-tile-container{pointer-events:none}.leaflet-tile{user-select:none;-webkit-user-drag:none;border:0;max-width:none!important;max-height:none!important}.leaflet-fade-anim .leaflet-tile{will-change:opacity}.leaflet-fade-anim .leaflet-tile-loaded{opacity:1}
 .me{width:18px;height:18px;border-radius:50%;background:#2b8cff;border:3px solid #fff;box-shadow:0 0 0 8px #2b8cff33}
 #map{background:#e9e5dc!important}
-.lbl{position:absolute;left:12px;top:-11px;white-space:nowrap;font:700 12px/1 Inter,system-ui,sans-serif;color:#1b1b1b;background:#fff;border:1.5px solid #ff5a4e;border-radius:7px;padding:4px 6px;box-shadow:0 2px 6px #0004;pointer-events:none}
+.lbl{position:absolute;left:11px;top:-10px;white-space:nowrap;font:700 11px/1 Inter,system-ui,sans-serif;color:#1b1b1b;background:#fff;border:1.5px solid #ff5a4e;border-radius:7px;padding:4px 6px;box-shadow:0 2px 6px #0004;pointer-events:none}
+.lbl.sm{font-size:9.5px;padding:3px 5px;left:10px;top:-8px;border-width:1px;border-radius:5px}
 .lbl span{font-weight:600;color:#555}
 .lbl.poi{border-color:#2b7de9;color:#123}
 
@@ -273,6 +277,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
     <a class="a" id="nA" target="_blank" rel="noopener">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>Autre GPS</a>
   </div>
+  <div class="views"><a id="vSV" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M9.5 9h5l1 6h-2l-.5 6h-3l-.5-6h-2z"/></svg>Street View</a><a id="vMP" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>Mapillary</a></div>
   <div class="coords"><span>GPS</span><code id="cc"></code><button id="copy">Copier</button></div>
 </div></div>
 
@@ -332,8 +337,8 @@ function drawPoints(){
   const r = L.canvas({padding:.5, tolerance:6});
   cluster = L.markerClusterGroup({
     chunkedLoading:true, showCoverageOnHover:false, spiderfyOnMaxZoom:true,
-    maxClusterRadius: z => z < 8 ? 70 : z < 11 ? 55 : 40,
-    disableClusteringAtZoom:13,
+    maxClusterRadius: z => z < 8 ? 70 : z < 10 ? 50 : 30,
+    disableClusteringAtZoom:12,
     iconCreateFunction: c => {
       const n = c.getChildCount();
       const cls = n >= 500 ? 'l' : n >= 50 ? 'm' : '';
@@ -352,6 +357,7 @@ function drawPoints(){
   cluster.addLayers(markers);
   map.addLayer(cluster);
   map.on('moveend zoomend', updateLabels);
+  cluster.on('animationend', updateLabels);
   updateLabels();
   const nPN = PN.filter(p => p.kind !== 'poi').length;
   $('count').innerHTML = '<b>' + nPN.toLocaleString('fr-FR') + '</b> passages à niveau';
@@ -360,14 +366,16 @@ function drawPoints(){
 let labelLayer = null;
 function updateLabels(){
   if(labelLayer){ map.removeLayer(labelLayer); labelLayer = null; }
-  if(map.getZoom() < 13) return;
-  const b = map.getBounds().pad(0.1), items = [], showPk = map.getZoom() >= 15;
+  const zm = map.getZoom();
+  if(zm < 11) return;
+  const b = map.getBounds().pad(0.1), items = [], showPk = zm >= 15, size = zm >= 14 ? ' sm' : '';
   const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   for(let i = 0; i < PN.length && items.length < 250; i++){
     const p = PN[i];
     if(!b.contains([p.lat, p.lon]) || (lineFilter && p.ligne !== lineFilter)) continue;
+    if(markers[i] && cluster.getVisibleParent(markers[i]) !== markers[i]) continue;  // still inside a cluster
     items.push(L.marker([p.lat, p.lon], {interactive:false, keyboard:false,
-      icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="lbl' + (p.kind === 'poi' ? ' poi' : '') + '">' + esc(p.title) + (p.ligne !== '—' ? ' <span>' + p.ligne + (showPk && p.pk !== '—' ? ' · PK ' + p.pk : '') + '</span>' : (showPk && p.pk !== '—' ? ' <span>PK ' + p.pk + '</span>' : '')) + '</div>'})}));
+      icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="lbl' + size + (p.kind === 'poi' ? ' poi' : '') + '">' + esc(p.title) + (p.ligne !== '—' ? ' <span>' + p.ligne + (showPk && p.pk !== '—' ? ' · PK ' + p.pk : '') + '</span>' : (showPk && p.pk !== '—' ? ' <span>PK ' + p.pk + '</span>' : '')) + '</div>'})}));
   }
   labelLayer = L.layerGroup(items).addTo(map);
 }
@@ -386,6 +394,8 @@ function openSheet(i){
   $('nG').href = 'google.navigation:q=' + ll + '&mode=d';
   $('nW').href = 'https://waze.com/ul?ll=' + ll + '&navigate=yes';
   $('nA').href = 'geo:' + ll + '?q=' + ll + '(' + encodeURIComponent(p.title) + ')';
+  $('vSV').href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + ll;
+  $('vMP').href = 'https://www.mapillary.com/app/?lat=' + p.lat.toFixed(6) + '&lng=' + p.lon.toFixed(6) + '&z=17';
   $('copy').textContent = 'Copier';
   $('sheet').classList.add('open');
   $('ctrls').style.bottom = 'calc(' + ($('sheet').firstElementChild.offsetHeight + 36) + 'px + var(--safe-b))';
