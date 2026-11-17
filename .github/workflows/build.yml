@@ -83,6 +83,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          name: www
+          path: app/src/main/assets/www
+
+      - uses: actions/upload-artifact@v4
+        with:
           name: PN-de-France-apk
           path: PN-de-France.apk
 
@@ -95,3 +100,56 @@ jobs:
             PN-de-France.apk
             osm.tsv
             shots/*.png
+
+  ios:
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: www
+          path: ios/PNdeFrance/www
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Build IPA (unsigned, to sign with Sideloadly / AltStore)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project PNdeFrance.xcodeproj -scheme PNdeFrance -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION=1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning: .*App.swift|BUILD" | tail -40
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/PNdeFrance.app Payload/
+          zip -qry ../PN-de-France.ipa Payload
+          ls -la ../PN-de-France.ipa
+
+      - name: Test in the iPhone simulator
+        continue-on-error: true
+        run: |
+          cd ios
+          xcodebuild -project PNdeFrance.xcodeproj -scheme PNdeFrance -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | tail -5
+          xcrun simctl list devices available | grep -E "iPhone" | head -5
+          DEV=$(xcrun simctl list devices available | grep -E "^ +iPhone 1[5-7] \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "Simulateur: $DEV"
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/PNdeFrance.app
+          xcrun simctl privacy "$DEV" grant location fr.nico.pnfrance || true
+          xcrun simctl location "$DEV" set 43.4843,-0.7701 || true
+          xcrun simctl launch "$DEV" fr.nico.pnfrance
+          sleep 3;  xcrun simctl io "$DEV" screenshot ../ios-1-intro.png
+          sleep 35; xcrun simctl io "$DEV" screenshot ../ios-2-carte.png
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          files: |
+            PN-de-France.ipa
+            ios-*.png

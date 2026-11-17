@@ -6,3 +6,9 @@ app/src/main/assets/www/lib/
 app/src/main/assets/www/pn.js
 *.apk
 app/src/main/assets/www/s11/
+ios/PNdeFrance/www/
+ios/build/
+ios/simbuild/
+ios/*.xcodeproj/
+ios/Payload/
+*.ipa

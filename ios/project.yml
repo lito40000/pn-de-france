@@ -1,0 +1,42 @@
+name: PNdeFrance
+options:
+  bundleIdPrefix: fr.nico
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  PNdeFrance:
+    type: application
+    platform: iOS
+    sources:
+      - path: PNdeFrance
+        excludes: ["www"]
+      - path: PNdeFrance/www
+        type: folder
+        buildPhase: resources
+    info:
+      path: PNdeFrance/Info.plist
+      properties:
+        CFBundleDisplayName: PN de France
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true
+        NSLocationWhenInUseUsageDescription: "Ta position sert à te placer sur la carte et à trouver les PN les plus proches."
+        LSApplicationQueriesSchemes: [comgooglemaps, waze, maps]
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.nico.pnfrance
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        GENERATE_INFOPLIST_FILE: "NO"

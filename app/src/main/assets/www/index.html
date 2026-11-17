@@ -448,9 +448,14 @@ function openSheet(i){
   $('mLigne').textContent = p.ligne; $('mVoie').textContent = p.voie; $('mPk').textContent = p.pk;
   const ll = p.lat.toFixed(5) + ',' + p.lon.toFixed(5);
   $('cc').textContent = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
-  $('nG').href = 'google.navigation:q=' + ll + '&mode=d';
   $('nW').href = 'https://waze.com/ul?ll=' + ll + '&navigate=yes';
-  $('nA').href = 'geo:' + ll + '?q=' + ll + '(' + encodeURIComponent(p.title) + ')';
+  if(IOS){
+    $('nG').href = 'comgooglemaps://?daddr=' + ll + '&directionsmode=driving';   // falls back to Safari if not installed
+    $('nA').href = 'maps://?daddr=' + ll + '&dirflg=d';
+  } else {
+    $('nG').href = 'google.navigation:q=' + ll + '&mode=d';
+    $('nA').href = 'geo:' + ll + '?q=' + ll + '(' + encodeURIComponent(p.title) + ')';
+  }
   $('vSV').href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + ll;
   $('vMP').href = 'https://www.mapillary.com/app/?lat=' + p.lat.toFixed(6) + '&lng=' + p.lon.toFixed(6) + '&z=17';
   $('copy').textContent = 'Copier';
@@ -688,7 +693,7 @@ function showCacheSize(){
   const [mb, n] = PNCache.sizeMb().split('|');
   $('offSize').textContent = 'Carte enregistrée sur le téléphone : ' + mb + ' Mo (' + (+n).toLocaleString('fr-FR') + ' fichiers)';
 }
-async function getJSON(u){ const r = await fetch(u); if(!r.ok) throw new Error(r.status); return r.json(); }
+async function getJSON(u){ const r = await fetch(viaCache(u)); if(!r.ok) throw new Error(r.status); return r.json(); }
 async function downloadArea(b){
   if(!window.PNCache){ alertBox('Le téléchargement hors connexion ne marche que dans l\'appli Android.'); return; }
   offAbort = false;
@@ -723,7 +728,7 @@ async function downloadArea(b){
   const worker = async () => {
     while(!offAbort && k < todo.length){
       const u = todo[k++];
-      try { const r = await fetch(u); if(!r.ok && r.status !== 204) fail++; } catch(e){ fail++; }
+      try { const r = await fetch(viaCache(u)); if(!r.ok && r.status !== 204) fail++; } catch(e){ fail++; }
       done++;
       if(done % 25 === 0 || done === total){
         $('offBar').style.width = (100 * done / Math.max(1, total)) + '%';
@@ -760,6 +765,11 @@ function useData(d){
   if(saved) setTimeout(() => applyLine(saved), 300);
 }
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+// iPhone: the map server is reached through the app's offline cache (pncache://)
+const IOS = window.PN_PLATFORM === 'ios';
+const viaCache = u => (IOS && u.startsWith('https://tiles.openfreemap.org/')) ? 'pncache://' + u.slice(8) : u;
+const glReq = url => ({url:viaCache(url)});
+if(IOS){ const a = document.getElementById('nA'); if(a && a.lastChild) a.lastChild.textContent = 'Plans'; }
 const OFM = 'https://tiles.openfreemap.org/styles/';
 const BASES = [
   {name:'Plan', gl:'liberty'},
@@ -814,7 +824,7 @@ function setBase(i){
   if(railOverlay){ map.removeLayer(railOverlay); railOverlay = null; }
   const b = BASES[i];
   if(b.gl && L.maplibreGL){
-    baseLayer = L.maplibreGL({style:OFM + b.gl, attributionControl:false});
+    baseLayer = L.maplibreGL({style:OFM + b.gl, attributionControl:false, transformRequest:glReq});
     baseLayer.addTo(map);
     const gl = baseLayer.getMaplibreMap();
     const done = () => { boostLabels(gl, b.gl === 'dark'); addRails(gl, b.gl === 'dark'); };
@@ -824,7 +834,7 @@ function setBase(i){
     baseLayer = L.layerGroup(list.map(svc => L.tileLayer(ESRI + svc + '/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom:19, maxZoom:19, detectRetina:false}))).addTo(map);
     if(L.maplibreGL){
       if(!map.getPane('rails')){ const pane = map.createPane('rails'); pane.style.zIndex = 350; pane.style.pointerEvents = 'none'; }
-      railOverlay = L.maplibreGL({pane:'rails', interactive:false, attributionControl:false,
+      railOverlay = L.maplibreGL({pane:'rails', interactive:false, attributionControl:false, transformRequest:glReq,
         style:{version:8, sources:{omt:{type:'vector', url:OFM_TILES}}, layers:[]}}).addTo(map);
       const g2 = railOverlay.getMaplibreMap();
       const go = () => addRails(g2, true);
