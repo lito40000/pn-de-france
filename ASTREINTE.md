@@ -1,5 +1,17 @@
 # Changement d'astreinte (PN de France › Sections › Planning)
 
+Deux versions :
+
+- `astreinte.html` (**active**) : sans connexion Microsoft. Demande par SMS/WhatsApp/mail avec motif ; après le OUI,
+  l'appli indique les cases à modifier (agents D à N, ligne = 3 + jour de l'année) et ouvre le planning.
+- `astreinte-sncf.html` (**en réserve**) : connectée au compte SNCF, lit et modifie le Planning 2027 toute seule
+  (réglée sur : noms en ligne 3, colonnes D à N, dates en colonne C, onglet « planning 2027 », jaune FFFF00).
+  Pour l'activer, après l'accord de la DSI : renseigner `CLIENT_ID` dans ce fichier, faire pointer le lien du menu
+  de `index.html` vers `astreinte-sncf.html`, puis publier les deux pages avec `tools/publish_web.py`
+  (mise à jour à distance, sans nouvelle APK).
+
+Ci-dessous : la version connectée.
+
 Module de l'appli Android pour demander un changement d'astreinte sur le **Planning 2027** (CAT Puyoo, Excel SharePoint SNCF).
 
 ## Ce que fait le module
