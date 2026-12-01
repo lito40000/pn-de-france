@@ -21,6 +21,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 public class MainActivity extends Activity {
     private static final int REQ_LOC = 1;
     private WebView web;
@@ -28,6 +30,7 @@ public class MainActivity extends Activity {
     private String pendingOrigin;
     private TileCache cache;
     private static final int REQ_LOC_NATIVE = 2;
+    private static final int REQ_NOTIF = 3;
     private LocationManager lm;
     private boolean locWanted = false, locRunning = false;
     private final LocationListener locListener = new LocationListener() {
@@ -41,6 +44,91 @@ public class MainActivity extends Activity {
     public class LocBridge {
         @JavascriptInterface
         public void start() { runOnUiThread(() -> { locWanted = true; startLoc(); }); }
+    }
+
+    /** Changement d'astreinte : connexion Microsoft SNCF, appels Graph, notifications. */
+    public class AstreinteBridge {
+        @JavascriptInterface
+        public boolean isLoggedIn() { return Auth.loggedIn(MainActivity.this); }
+
+        @JavascriptInterface
+        public void login(String clientId, String hint) {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Auth.authorizeUri(MainActivity.this, clientId, hint)));
+                } catch (Exception e) {
+                    js("window.onAuthDone&&window.onAuthDone(false," + JSONObject.quote(String.valueOf(e.getMessage())) + ")");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void logout() { Auth.logout(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setPref(String key, String value) { Auth.prefs(MainActivity.this).edit().putString(key, value).apply(); }
+
+        @JavascriptInterface
+        public void markSeen(String csv) { Auth.markSeen(MainActivity.this, csv); }
+
+        @JavascriptInterface
+        public void enableAlerts() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
+                }
+                try { Auth.schedule(MainActivity.this); } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void http(String id, String method, String url, String body, String type, String ifMatch, boolean b64) {
+            new Thread(() -> {
+                String cb;
+                try {
+                    Auth.Res r = Auth.call(MainActivity.this, method, url,
+                            body == null || (body.isEmpty() && !"POST".equals(method)) ? null : body, type, ifMatch, b64);
+                    cb = JSONObject.quote(id) + "," + (r.code < 300) + "," + r.code + "," + JSONObject.quote(r.body) + "," + JSONObject.quote(r.etag);
+                } catch (Exception e) {
+                    cb = JSONObject.quote(id) + ",false,0," + JSONObject.quote(String.valueOf(e.getMessage())) + ",\"\"";
+                }
+                js("window.__cb&&window.__cb(" + cb + ")");
+            }).start();
+        }
+    }
+
+    private void handleIntent(Intent i) {
+        if (i == null) return;
+        Uri d = i.getData();
+        if (d != null && "pnfrance".equals(d.getScheme()) && "auth".equals(d.getHost())) {
+            i.setData(null);
+            new Thread(() -> {
+                String res;
+                try {
+                    Auth.exchangeCode(MainActivity.this, d);
+                    res = "true,''";
+                } catch (Exception e) {
+                    res = "false," + JSONObject.quote(String.valueOf(e.getMessage()));
+                }
+                js("window.onAuthDone&&window.onAuthDone(" + res + ")");
+            }).start();
+        }
+    }
+
+    private String startUrl(Intent i) {
+        boolean ast = i != null && ("astreinte".equals(i.getStringExtra("open"))
+                || (i.getData() != null && "pnfrance".equals(i.getData().getScheme())));
+        return "file:///android_asset/www/" + (ast ? "astreinte.html" : "index.html");
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (web != null && "astreinte".equals(i.getStringExtra("open")) && !String.valueOf(web.getUrl()).endsWith("astreinte.html")) {
+            web.loadUrl(startUrl(i));
+        }
+        handleIntent(i);
     }
 
     private void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
@@ -99,6 +187,7 @@ public class MainActivity extends Activity {
         cache = new TileCache(this);
         web.addJavascriptInterface(cache, "PNCache");
         web.addJavascriptInterface(new LocBridge(), "PNLoc");
+        web.addJavascriptInterface(new AstreinteBridge(), "PNAuth");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -128,7 +217,8 @@ public class MainActivity extends Activity {
         });
 
         if (state != null) web.restoreState(state);
-        else web.loadUrl("file:///android_asset/www/index.html");
+        else web.loadUrl(startUrl(getIntent()));
+        handleIntent(getIntent());
     }
 
     private boolean hasLocation() {
@@ -178,7 +268,9 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         web.evaluateJavascript("window.closeSheetIfOpen && window.closeSheetIfOpen()", v -> {
-            if (!"true".equals(v)) MainActivity.super.onBackPressed();
+            if ("true".equals(v)) return;
+            if (web.canGoBack()) web.goBack();
+            else MainActivity.super.onBackPressed();
         });
     }
 }

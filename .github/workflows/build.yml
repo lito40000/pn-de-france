@@ -53,6 +53,7 @@ jobs:
           curl -fsSLO https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js
           curl -fsSLO https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css
           curl -fsSLO https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js
+          curl -fsSLO https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js
 
       - name: Smoke test (headless Chrome)
         continue-on-error: true
