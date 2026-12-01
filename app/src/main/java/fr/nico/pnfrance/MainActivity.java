@@ -167,11 +167,22 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() { super.onPause(); stopLoc(); }
-    @Override protected void onResume() { super.onResume(); if (locWanted && web != null) startLoc(); }
+    @Override protected void onResume() { super.onResume(); if (locWanted && web != null) startLoc(); checkWebUpdate(); }
+
+    private static final String UPDATE_BANNER = "(function(){if(document.getElementById('__upd'))return;var d=document.createElement('div');d.id='__upd';"
+            + "d.textContent='Mise \u00e0 jour de PN de France pr\u00eate \u2014 touchez pour l\u2019appliquer';"
+            + "d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483647;background:#ffe14d;color:#1a1600;font:600 15px system-ui,sans-serif;padding:14px 16px;border-radius:12px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';"
+            + "d.onclick=function(){location.reload()};document.body.appendChild(d)})()";
+
+    /** Mise à jour à distance des pages (dépôt public pn-de-france-web). */
+    private void checkWebUpdate() {
+        new Thread(() -> { if (WebUpdater.check(getApplicationContext())) js(UPDATE_BANNER); }).start();
+    }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        WebUpdater.prepare(this);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0D1B26);
         setContentView(web);
@@ -198,6 +209,8 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 String url = req.getUrl().toString();
+                WebResourceResponse upd = WebUpdater.intercept(MainActivity.this, url);
+                if (upd != null) return upd;
                 if ("GET".equals(req.getMethod()) && TileCache.handles(url)) return cache.intercept(url);
                 return null;
             }
