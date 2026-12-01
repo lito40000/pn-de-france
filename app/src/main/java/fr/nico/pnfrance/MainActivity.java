@@ -169,9 +169,9 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { super.onPause(); stopLoc(); }
     @Override protected void onResume() { super.onResume(); if (locWanted && web != null) startLoc(); checkWebUpdate(); }
 
-    private static final String UPDATE_BANNER = "(function(){if(document.getElementById('__upd'))return;var d=document.createElement('div');d.id='__upd';"
-            + "d.textContent='Mise \u00e0 jour de PN de France pr\u00eate \u2014 touchez pour l\u2019appliquer';"
-            + "d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483647;background:#ffe14d;color:#1a1600;font:600 15px system-ui,sans-serif;padding:14px 16px;border-radius:12px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';"
+    private static final String UPDATE_BANNER = "window.onAppUpdate?window.onAppUpdate():(function(){if(document.getElementById('__upd'))return;var d=document.createElement('div');d.id='__upd';"
+            + "d.textContent='Nouvelle version disponible \u2014 touchez pour mettre \u00e0 jour';"
+            + "d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483647;background:#141f29;color:#eef3f7;border:1px solid #2a3b49;font:600 15px system-ui,sans-serif;padding:14px 16px;border-radius:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)';"
             + "d.onclick=function(){window.PNUpd?PNUpd.reload():location.reload()};document.body.appendChild(d)})()";
 
     private String currentPage = "file:///android_asset/www/index.html";
