@@ -8,6 +8,7 @@
 :root{--bg:#0d1b26;--card:#141f29;--line:#22323f;--border:#2a3b49;--ink:#eef3f7;--muted:#8fa3b3;--accent:#ff5a4e;--y:#ffe14d;--yi:#1a1600;--ok:#4fd18a;
   --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + var(--safe-t)) 14px 0;border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;gap:10px}
@@ -210,7 +211,8 @@ function loginView(){
   <label>Adresse e-mail SNCF<input id="lMail" type="email" autocomplete="email" placeholder="prenom.nom@sncf.fr" value="${esc(ls.get('ast.mail')||'')}"></label>
   <button class="btn pri full" id="login">Se connecter avec mon compte SNCF</button>
   <p class="muted" style="margin-top:16px">La connexion s'ouvre dans le navigateur (page Microsoft SNCF), puis revient automatiquement ici.</p>
-  <p><a href="${esc(PLANNING_URL)}" target="_blank" rel="noopener">Ouvrir le Planning 2027 sans se connecter</a></p>`}
+  <p><a href="${esc(PLANNING_URL)}" target="_blank" rel="noopener">Ouvrir le Planning 2027 sans se connecter</a></p>
+  <p class="muted" style="font-size:12px">${esc(window.PNUpd?PNUpd.info():'')}</p>`}
 
 /* ===== Affichage ===== */
 const mine=q=>q.toEmail?.toLowerCase()===S.email,sent=q=>q.fromEmail?.toLowerCase()===S.email;

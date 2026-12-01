@@ -3,7 +3,6 @@ package fr.nico.pnfrance;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
-import android.util.Base64;
 import android.webkit.WebResourceResponse;
 
 import org.json.JSONObject;
@@ -22,6 +21,7 @@ import java.util.Iterator;
  */
 public final class WebUpdater {
     static final String BASE = "https://raw.githubusercontent.com/lito40000/pn-de-france-web/main/www/";
+    static final String API = "https://api.github.com/repos/lito40000/pn-de-france-web/contents/www/";
     private static final String PREFIX = "file:///android_asset/www/";
     private static long lastCheck = 0;
 
@@ -71,15 +71,71 @@ public final class WebUpdater {
         return "application/octet-stream";
     }
 
+    private static String pathOf(String url) {
+        if (!url.startsWith(PREFIX)) return null;
+        String path = url.substring(PREFIX.length()).split("[?#]")[0];
+        return safe(path) ? path : null;
+    }
+
+    /** Fichier téléchargé correspondant à une adresse file:///android_asset/www/…, ou null. */
+    static File file(Context c, String url) {
+        String path = pathOf(url);
+        if (path == null) return null;
+        File f = new File(dir(c), path);
+        return f.isFile() ? f : null;
+    }
+
+    static String readText(File f) {
+        try {
+            FileInputStream in = new FileInputStream(f);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            in.close();
+            return out.toString("UTF-8");
+        } catch (Exception e) { return null; }
+    }
+
+    static String info(Context c) {
+        SharedPreferences p = prefs(c);
+        return "APK " + apkVersion(c) + " · pages " + p.getString("updated", "d'origine") + " · vérif. " + p.getString("status", "—");
+    }
+
+    /** Lit un fichier du dépôt public : API GitHub (sans cache), sinon raw.githubusercontent. */
+    private static byte[] fetch(String path) {
+        String[][] tries = {
+                {API + path + "?ref=main", "application/vnd.github.raw"},
+                {BASE + path + "?t=" + System.currentTimeMillis(), "*/*"}};
+        for (String[] t : tries) {
+            try {
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(t[0]).openConnection();
+                h.setConnectTimeout(15000);
+                h.setReadTimeout(30000);
+                h.setRequestProperty("Accept", t[1]);
+                h.setRequestProperty("User-Agent", "PN-de-France-Android");
+                h.setRequestProperty("Cache-Control", "no-cache");
+                h.setUseCaches(false);
+                if (h.getResponseCode() == 200) {
+                    InputStream in = h.getInputStream();
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    in.close();
+                    h.disconnect();
+                    return out.toByteArray();
+                }
+                h.disconnect();
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
     /** Sert la version téléchargée d'une page si elle existe. */
     static WebResourceResponse intercept(Context c, String url) {
-        if (!url.startsWith(PREFIX)) return null;
-        String path = url.substring(PREFIX.length());
-        int q = path.indexOf('?');
-        if (q >= 0) path = path.substring(0, q);
-        int h = path.indexOf('#');
-        if (h >= 0) path = path.substring(0, h);
-        if (!safe(path)) return null;
+        String path = pathOf(url);
+        if (path == null) return null;
         File f = new File(dir(c), path);
         if (!f.isFile()) return null;
         try {
@@ -109,22 +165,21 @@ public final class WebUpdater {
     /** Télécharge les pages modifiées. Retourne true si quelque chose a changé. Hors du fil principal. */
     static synchronized boolean check(Context c) {
         long now = System.currentTimeMillis();
-        if (now - lastCheck < 5 * 60 * 1000L) return false;
+        if (now - lastCheck < 60 * 1000L) return false;
         lastCheck = now;
         boolean changed = false;
         try {
-            Auth.Res r = Auth.http("GET", BASE + "manifest.json?t=" + now, null, null, null, null, false);
-            if (r.code != 200) return false;
-            JSONObject m = new JSONObject(r.body);
-            if (apkVersion(c) < m.optInt("minApk", 0)) return false;
+            byte[] mb = fetch("manifest.json");
+            if (mb == null) { status(c, "pas de réseau"); return false; }
+            JSONObject m = new JSONObject(new String(mb, "UTF-8"));
+            if (apkVersion(c) < m.optInt("minApk", 0)) { status(c, "APK trop ancienne"); return false; }
             JSONObject files = m.getJSONObject("files");
             Iterator<String> it = files.keys();
             while (it.hasNext()) {
                 String path = it.next(), want = files.getString(path);
                 if (!safe(path) || want.equalsIgnoreCase(localSha(c, path))) continue;
-                Auth.Res d = Auth.http("GET", BASE + encodePath(path) + "?v=" + want.substring(0, 12), null, null, null, null, true);
-                if (d.code != 200) continue;
-                byte[] bytes = Base64.decode(d.body, Base64.DEFAULT);
+                byte[] bytes = fetch(encodePath(path));
+                if (bytes == null) continue;
                 MessageDigest md = MessageDigest.getInstance("SHA-256");
                 StringBuilder sb = new StringBuilder();
                 for (byte b : md.digest(bytes)) sb.append(String.format("%02x", b));
@@ -137,8 +192,14 @@ public final class WebUpdater {
                 o.close();
                 if (tmp.renameTo(f)) changed = true;
             }
+            if (changed) prefs(c).edit().putString("updated", m.optString("updated", "")).apply();
+            status(c, "ok");
         } catch (Exception ignored) {}
         return changed;
+    }
+
+    private static void status(Context c, String st) {
+        prefs(c).edit().putString("status", st + " " + new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.FRANCE).format(new java.util.Date())).apply();
     }
 
     private static String encodePath(String p) {

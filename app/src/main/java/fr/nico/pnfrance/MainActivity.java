@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         if (web != null && "astreinte".equals(i.getStringExtra("open")) && !String.valueOf(web.getUrl()).endsWith("astreinte.html")) {
-            web.loadUrl(startUrl(i));
+            loadPage(startUrl(i));
         }
         handleIntent(i);
     }
@@ -172,7 +172,27 @@ public class MainActivity extends Activity {
     private static final String UPDATE_BANNER = "(function(){if(document.getElementById('__upd'))return;var d=document.createElement('div');d.id='__upd';"
             + "d.textContent='Mise \u00e0 jour de PN de France pr\u00eate \u2014 touchez pour l\u2019appliquer';"
             + "d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483647;background:#ffe14d;color:#1a1600;font:600 15px system-ui,sans-serif;padding:14px 16px;border-radius:12px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';"
-            + "d.onclick=function(){location.reload()};document.body.appendChild(d)})()";
+            + "d.onclick=function(){window.PNUpd?PNUpd.reload():location.reload()};document.body.appendChild(d)})()";
+
+    private String currentPage = "file:///android_asset/www/index.html";
+
+    /** Charge une page de l'appli, dans sa version téléchargée si elle existe. */
+    private void loadPage(String url) {
+        String clean = url.split("[?#]")[0];
+        currentPage = clean;
+        java.io.File f = WebUpdater.file(this, clean);
+        String html = f == null ? null : WebUpdater.readText(f);
+        if (html != null) web.loadDataWithBaseURL(url, html, "text/html", "UTF-8", url);
+        else web.loadUrl(url);
+    }
+
+    public class UpdBridge {
+        @JavascriptInterface
+        public void reload() { runOnUiThread(() -> loadPage(currentPage)); }
+
+        @JavascriptInterface
+        public String info() { return WebUpdater.info(MainActivity.this); }
+    }
 
     /** Mise à jour à distance des pages (dépôt public pn-de-france-web). */
     private void checkWebUpdate() {
@@ -199,8 +219,14 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(cache, "PNCache");
         web.addJavascriptInterface(new LocBridge(), "PNLoc");
         web.addJavascriptInterface(new AstreinteBridge(), "PNAuth");
+        web.addJavascriptInterface(new UpdBridge(), "PNUpd");
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                if (url != null && url.startsWith("file:///android_asset/www/")) currentPage = url.split("[?#]")[0];
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 return handle(req.getUrl());
@@ -230,7 +256,7 @@ public class MainActivity extends Activity {
         });
 
         if (state != null) web.restoreState(state);
-        else web.loadUrl(startUrl(getIntent()));
+        else loadPage(startUrl(getIntent()));
         handleIntent(getIntent());
     }
 
@@ -241,7 +267,11 @@ public class MainActivity extends Activity {
 
     private boolean handle(Uri uri) {
         String scheme = uri.getScheme();
-        if ("file".equals(scheme)) return false;
+        if ("file".equals(scheme)) {
+            String u = uri.toString();
+            if (WebUpdater.file(this, u) != null) { loadPage(u); return true; }
+            return false;
+        }
         Intent i = new Intent(Intent.ACTION_VIEW, uri);
         if ("google.navigation".equals(scheme)) i.setPackage("com.google.android.apps.maps");
         try {
