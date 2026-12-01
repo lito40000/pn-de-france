@@ -204,11 +204,10 @@ async function start(){
   catch(e){$('#main').innerHTML=`<div class="card"><b>Impossible d'accéder au Planning 2027.</b><p class="muted">${esc(e.message)}</p><p class="muted">Vérifiez que votre compte SNCF a bien accès au fichier SharePoint (dossier CAT PUYOO) et que l'appli est autorisée par la DSI.</p><div class="row"><button class="btn pri" id="retry">Réessayer</button><button class="btn" id="logout">Se déconnecter</button></div></div>`}
   finally{S.busy=false}}
 window.onAuthDone=(ok,msg)=>{if(ok){toast('Connecté');start()}else{toast('Connexion refusée : '+msg,true);loginView()}};
-function loginView(){const cid=ls.get('ast.cid')||CLIENT_ID;
+function loginView(){
   $('#nav').hidden=true;
   $('#main').innerHTML=`<div class="center"><div class="logo">⇄</div><h2>Connexion SNCF</h2><p class="muted">Connectez-vous avec votre adresse e-mail SNCF pour demander un changement d'astreinte et mettre à jour le Planning 2027.</p></div>
   <label>Adresse e-mail SNCF<input id="lMail" type="email" autocomplete="email" placeholder="prenom.nom@sncf.fr" value="${esc(ls.get('ast.mail')||'')}"></label>
-  ${cid?'':'<label>Identifiant de l\'application (Entra ID)<input id="lCid" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"><span class="muted">Fourni une seule fois par le responsable de l\'appli.</span></label>'}
   <button class="btn pri full" id="login">Se connecter avec mon compte SNCF</button>
   <p class="muted" style="margin-top:16px">La connexion s'ouvre dans le navigateur (page Microsoft SNCF), puis revient automatiquement ici.</p>
   <p><a href="${esc(PLANNING_URL)}" target="_blank" rel="noopener">Ouvrir le Planning 2027 sans se connecter</a></p>`}
@@ -327,9 +326,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,td'
     $('#dTxt').textContent=ok?`Vous prenez l'astreinte du ${q.dateA}${q.type==='echange'?` et ${q.fromName} reprend la vôtre du ${q.dateB}`:''}. Les cases jaunes du Planning 2027 seront déplacées immédiatement.`:`${q.fromName} sera prévenu par e-mail.`;
     $('#dOk').textContent=ok?'Accepter et mettre à jour le planning':'Refuser';$('#dCom').value='';$('#ovDec').hidden=false}
   else if(t.dataset.cancel){try{await saveStore(s=>{const r=s.requests.find(x=>x.id===t.dataset.cancel);if(r&&r.status==='en_attente'){r.status='annulee';r.decidedAt=Date.now()}});render()}catch(err){toast(err.message,true)}}
-  else if(t.id==='login'){const mail=$('#lMail').value.trim(),cid=($('#lCid')?.value||ls.get('ast.cid')||CLIENT_ID).trim();
-    if(!/@/.test(mail))return toast('Indiquez votre e-mail SNCF.',true);if(!cid)return toast("Indiquez l'identifiant de l'application.",true);
-    ls.set('ast.mail',mail);if($('#lCid'))ls.set('ast.cid',cid);N.login(cid,mail)}
+  else if(t.id==='login'){const mail=$('#lMail').value.trim(),cid=CLIENT_ID.trim();
+    if(!/@/.test(mail))return toast('Indiquez votre e-mail SNCF.',true);if(!cid)return toast("La connexion SNCF n'est pas encore activée : elle attend l'accord de la DSI.",true);
+    ls.set('ast.mail',mail);N.login(cid,mail)}
   else if(t.id==='logout'){N.logout();S.store=null;loginView()}
   else if(t.id==='retry'){start()}
   else if(t.id==='reload'){if(S.item&&!S.busy){S.busy=true;toast('Actualisation…');try{await loadStore();await loadWorkbook();render()}catch(err){toast(err.message,true)}finally{S.busy=false}}else start()}

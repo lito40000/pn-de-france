@@ -26,7 +26,7 @@ La connexion SNCF passe par Microsoft. L'appli doit avoir un *identifiant d'appl
    — puis, si la SNCF l'exige, **Accorder le consentement administrateur**.
 4. Copier l'**ID d'application (client)** et :
    - soit le mettre dans `app/src/main/assets/www/astreinte.html` (`const CLIENT_ID='…'`) puis pousser sur `main` → nouvelle APK ;
-   - soit le saisir une fois dans l'écran de connexion de l'appli.
+   - la page est ensuite mise à jour à distance (tools/publish_web.py), sans nouvelle APK.
 
 Si l'annuaire SNCF n'est pas l'annuaire par défaut, remplacer `organizations` par l'ID du tenant SNCF dans `Auth.java` (`tenant`).
 
