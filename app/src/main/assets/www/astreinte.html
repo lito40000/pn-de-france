@@ -7,344 +7,172 @@
 <style>
 :root{--bg:#0d1b26;--card:#141f29;--line:#22323f;--border:#2a3b49;--ink:#eef3f7;--muted:#8fa3b3;--accent:#ff5a4e;--y:#ffe14d;--yi:#1a1600;--ok:#4fd18a;
   --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + var(--safe-t)) 14px 0;border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;gap:10px}
 .back{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;font-size:22px;flex:none}
 h1{font-size:20px;line-height:1.15;margin:0;flex:1}h1 small{display:block;font-size:13px;color:var(--muted);font-weight:500}
-h2{font-size:17px;margin:20px 0 10px}
+h2{font-size:17px;margin:18px 0 10px}
 nav{display:flex;gap:4px;overflow-x:auto;margin-top:8px}
-nav button{flex:none;background:none;border:0;color:var(--muted);font:600 15px Inter,system-ui,sans-serif;padding:12px 12px;border-bottom:3px solid transparent;position:relative}
+nav button{flex:none;background:none;border:0;color:var(--muted);font:600 15px Inter,system-ui,sans-serif;padding:12px;border-bottom:3px solid transparent}
 nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--y)}
 nav b{background:var(--accent);color:#fff;border-radius:99px;font-size:11px;padding:1px 6px;margin-left:4px}
 main{padding:14px 14px calc(40px + var(--safe-b))}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
-.card.pend{border-left:6px solid var(--y)}
+.card.pend{border-left:6px solid var(--y)}.card.ok{border-left:6px solid var(--ok)}.card.ko{border-left:6px solid var(--accent);opacity:.75}
 .muted{color:var(--muted);font-size:14px}
 button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
-.btn{min-height:46px;border-radius:12px;border:1px solid var(--border);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
-.btn.pri{background:var(--y);color:var(--yi);border-color:var(--y)}
-.btn.red{color:var(--accent);border-color:var(--accent)}
-.btn:disabled{opacity:.45}
-.btn.full{width:100%}
+.btn{min-height:46px;border-radius:12px;border:1px solid var(--border);background:var(--card);padding:0 14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.btn.pri{background:var(--y);color:var(--yi);border-color:var(--y)}.btn.red{color:var(--accent);border-color:var(--accent)}.btn.full{width:100%}
 select,input,textarea{width:100%;background:#0f1720;border:1px solid var(--border);border-radius:10px;padding:11px 12px;min-height:46px}
-textarea{min-height:110px;resize:vertical}
+input[type=date]{color-scheme:dark}
+textarea{min-height:100px;resize:vertical}
 label{display:grid;gap:6px;font-weight:600;font-size:15px;margin-bottom:12px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 auto}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{background:var(--y);color:var(--yi);border:0;border-radius:10px;padding:9px 12px;font-weight:700;min-height:42px}
-.gw{overflow:auto;border:1px solid var(--border);border-radius:12px;max-height:60vh;background:#0f1720}
-table{border-collapse:separate;border-spacing:0;font-size:12px}
-th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap;text-align:center;padding:0}
-thead th{position:sticky;top:0;background:var(--card);z-index:2;padding:6px 4px;min-width:44px;font-weight:600;color:var(--muted)}
-th.n{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;padding:0 10px;min-width:120px;max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--ink)}
-thead th.n{z-index:3}
-td{height:34px;min-width:44px}
-td.a{background:var(--y);color:var(--yi);font-weight:700}
-tr.me th.n{box-shadow:inset 5px 0 0 var(--y)}tr.me td{background-color:#16293a}tr.me td.a{background:var(--y)}
-td.a.mine{cursor:pointer}td.p{box-shadow:inset 0 0 0 3px var(--accent)}
-.st{font-size:13px;font-weight:700}.st.acceptee{color:var(--ok)}.st.refusee,.st.annulee{color:var(--accent)}.st.en_attente{color:var(--y)}
-.big{font-size:19px;font-weight:800;margin:4px 0}
-.motif{background:#0f1720;border-radius:10px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.ov{position:fixed;inset:0;background:rgb(0 0 0/.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.ov[hidden]{display:none}
-.sheet{background:var(--bg);border-top:1px solid var(--border);border-radius:18px 18px 0 0;width:min(620px,100%);max-height:94vh;overflow:auto;padding:18px 16px calc(18px + var(--safe-b))}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
 .seg label{display:flex;align-items:center;gap:8px;margin:0;border:1px solid var(--border);border-radius:10px;padding:10px;font-weight:500;font-size:14px}
 .seg input{width:18px;height:18px;min-height:0;flex:none}
-.sw{width:26px;height:20px;border-radius:4px;border:1px solid #fff4;flex:none}
-.colors label{display:flex;align-items:center;gap:10px;font-weight:500;margin-bottom:6px}.colors input{width:20px;min-height:0;height:20px;flex:none}
+.ch{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.ch button{min-height:46px;border-radius:10px;border:1px solid var(--border);background:#0f1720;font-weight:600}
+.ch button[aria-pressed=true]{background:var(--y);color:var(--yi);border-color:var(--y)}
+.big{font-size:18px;font-weight:800;margin:4px 0}
+.motif{background:#0f1720;border-radius:10px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.st{font-size:13px;font-weight:700}.st.attente{color:var(--y)}.st.acceptee,.st.faite{color:var(--ok)}.st.refusee{color:var(--accent)}
+.step{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;margin:10px 0}
+.step i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--y);color:var(--yi);display:grid;place-items:center;font-weight:800}
+.cell{font:700 17px ui-monospace,Menlo,monospace;background:#0f1720;border:1px dashed var(--y);color:var(--y);border-radius:8px;padding:4px 8px;display:inline-block;margin:2px 0}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.contact{display:grid;grid-template-columns:1fr;gap:6px;border-bottom:1px solid var(--line);padding:10px 0}
 #toast{position:fixed;left:50%;bottom:calc(18px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-weight:600;z-index:40;width:max-content;max-width:92vw}
-#toast.err{background:var(--accent);color:#fff}#toast[hidden]{display:none}
-.center{text-align:center;padding:40px 10px}
-.logo{width:64px;height:64px;border-radius:16px;background:var(--y);display:grid;place-items:center;margin:0 auto 14px;color:var(--yi);font-size:30px;font-weight:900}
+#toast.err{background:var(--accent);color:#fff}
 a{color:var(--y)}
 </style>
 </head>
 <body>
 <header>
   <div class="top"><a class="back" href="index.html" aria-label="Retour à la carte">‹</a>
-    <h1>Changement d'astreinte<small id="sub">Planning 2027 · CAT Puyoo</small></h1>
-    <button class="back" id="reload" aria-label="Actualiser">⟳</button></div>
-  <nav id="nav" hidden>
-    <button data-t="planning" aria-selected="true">Planning</button>
-    <button data-t="demandes" aria-selected="false">Demandes<b id="badge" hidden>0</b></button>
-    <button data-t="historique" aria-selected="false">Historique</button>
-    <button data-t="reglages" aria-selected="false">Réglages</button>
+    <h1>Changement d'astreinte<small id="sub">Planning 2027 · CAT Puyoo</small></h1></div>
+  <nav id="nav">
+    <button data-t="nouvelle" aria-selected="true">Nouvelle</button>
+    <button data-t="demandes" aria-selected="false">Mes demandes<b id="badge" hidden>0</b></button>
+    <button data-t="contacts" aria-selected="false">Contacts</button>
   </nav>
 </header>
-<main id="main"><div class="center muted">Chargement…</div></main>
-
-<div class="ov" id="ovReq" hidden><form class="sheet" id="fReq">
-  <h2 style="margin-top:0">Demande de changement</h2>
-  <label>Mon astreinte à céder<select id="fA"></select></label>
-  <label>Collègue sollicité<select id="fTo"></select></label>
-  <label>E-mail SNCF du collègue<input id="fMail" type="email" placeholder="prenom.nom@sncf.fr" autocomplete="off"></label>
-  <div class="seg"><label><input type="radio" name="typ" value="remplacement" checked>Remplacement<br>(il prend ma date)</label><label><input type="radio" name="typ" value="echange">Échange<br>(je prends une de ses dates)</label></div>
-  <label id="fBw" hidden>Sa date que je reprends<select id="fB"></select></label>
-  <label>Motif<textarea id="fMotif" maxlength="800" placeholder="Ex. : rendez-vous médical, formation, événement familial…"></textarea></label>
-  <p class="muted" id="fInfo"></p>
-  <div class="row"><button class="btn pri" type="submit" id="fSend">Envoyer la demande</button><button class="btn" type="button" data-close="ovReq">Annuler</button></div>
-</form></div>
-
-<div class="ov" id="ovDec" hidden><form class="sheet" id="fDec">
-  <h2 style="margin-top:0" id="dT"></h2>
-  <p class="muted" id="dTxt"></p>
-  <label>Commentaire (facultatif)<textarea id="dCom" maxlength="500"></textarea></label>
-  <div class="row"><button class="btn pri" type="submit" id="dOk">Confirmer</button><button class="btn" type="button" data-close="ovDec">Annuler</button></div>
-</form></div>
+<main id="main"></main>
 <div id="toast" role="status" hidden></div>
 
-<script src="lib/exceljs.min.js"></script>
 <script>
 {
-/* ===== Réglages fixes ===== */
+/* Planning 2027 – CAT Puyoo : agents en colonnes D à N (ligne 3), dates en lignes (1er janvier = ligne 4). */
 const PLANNING_URL='https://sncf.sharepoint.com/:x:/r/sites/INFRAPOLEAQUITAINE-UTM/CAT%20PUYOO/planning%202027.xlsx?d=w9e1e92f44ce84a29b5facf0535b0759c&csf=1&web=1&e=LZMSDD';
-const SITE_HOST='sncf.sharepoint.com',SITE_PATH='/sites/INFRAPOLEAQUITAINE-UTM',LIB='CAT PUYOO',FILE='planning 2027.xlsx';
-const STORE='astreinte-demandes-2027.json';
-/* Identifiant de l'application enregistrée dans Microsoft Entra ID (voir ASTREINTE.md). Peut aussi être saisi dans l'appli. */
-const CLIENT_ID='';
-const G='https://graph.microsoft.com/v1.0';
+const SHEET='planning 2027',YEAR=2027;
+const AGENTS=[['DUSSAUCY','D'],['FAURE','E'],['LOUSTALET','F'],['HOUBERT','G'],['ETIENNE','H'],['PRUDENCE','I'],['MILLET','J'],['DELENSEIGNE','K'],['OTHATS','L'],['ZUNDA BOURLIER','M'],['MAYE','N']];
+const col=n=>(AGENTS.find(a=>a[0]===n)||[])[1];
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-let tt;function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,err?7000:4000)}
-const N=window.PNAuth;
-const S={me:null,email:'',item:null,store:null,storeId:null,storeTag:null,wb:null,sheet:null,grid:null,tab:'planning',auto:{},busy:false,started:false,dec:null};
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let tt;function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,err?6000:3500)}
 
-/* ===== Pont Android : HTTP avec jeton Microsoft ===== */
-let cbn=0;const cbs={};
-window.__cb=(id,ok,status,body,etag)=>{const f=cbs[id];delete cbs[id];f&&f({ok,status,body,etag})};
-function http(method,url,o={}){return new Promise(res=>{const id='c'+(++cbn);cbs[id]=res;
-  const b=o.body==null?'':(typeof o.body==='string'?o.body:JSON.stringify(o.body));
-  N.http(id,method,url,b,o.type||'application/json',o.ifMatch||'',!!o.b64)})}
-function gErr(r){try{const j=JSON.parse(r.body);return (j.error&&(j.error.message||j.error.code))||r.body}catch(e){return r.body||('HTTP '+r.status)}}
-async function g(method,path,body,o={}){const r=await http(method,path.startsWith('http')?path:G+path,{body,...o});
-  if(!r.ok){const e=new Error(gErr(r));e.status=r.status;throw e}return o.raw?r:(r.body?JSON.parse(r.body):{})}
-async function batch(list){const out=[];for(let i=0;i<list.length;i+=20){const part=list.slice(i,i+20);
-  const r=await g('POST','/$batch',{requests:part.map((q,k)=>({id:String(k+1),method:q.m,url:q.u,...(q.b!==undefined?{body:q.b,headers:{'Content-Type':'application/json'}}:{})}))});
-  const rs=r.responses.sort((a,b)=>a.id-b.id);out.push(...rs)}return out}
-const shareId=u=>'u!'+btoa(unescape(encodeURIComponent(u))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-');
+const S={tab:'nouvelle',me:ls.get('ast2.me',''),contacts:ls.get('ast2.contacts',{}),reqs:ls.get('ast2.reqs',[]),chan:ls.get('ast2.chan','sms'),open:null};
+const save=()=>{ls.set('ast2.me',S.me);ls.set('ast2.contacts',S.contacts);ls.set('ast2.reqs',S.reqs);ls.set('ast2.chan',S.chan)};
 
-/* ===== Excel (lecture du fichier) ===== */
-const THEME=['FFFFFF','000000','E7E6E6','44546A','4472C4','ED7D31','A5A5A5','FFC000','5B9BD5','70AD47'];
-const IDX={5:'FFFF00',13:'FFFF00',26:'FFFFCC',43:'FFFF99',51:'FFCC00',52:'FF9900'};
-function tint(hex,t){if(!t)return hex;return hex.match(/../g).map(h=>{let c=parseInt(h,16);c=t<0?c*(1+t):c+(255-c)*t;return Math.round(c).toString(16).padStart(2,'0')}).join('').toUpperCase()}
-function fillHex(cell){const f=cell.fill;if(!f||f.type!=='pattern'||!f.pattern||f.pattern==='none')return null;const c=f.fgColor||f.bgColor;if(!c)return null;
-  if(c.argb)return c.argb.slice(-6).toUpperCase();if(c.theme!=null)return tint(THEME[c.theme]||'CCCCCC',c.tint||0);if(c.indexed!=null)return IDX[c.indexed]||null;return null}
-function isYellow(hex){if(!hex)return false;const [r,g,b]=hex.match(/../g).map(h=>parseInt(h,16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;if(!d)return false;
-  const s=d/(1-Math.abs(2*l-1));let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360;return h>=42&&h<=68&&s>.45&&l>.45&&l<.93}
-function raw(cell){let v=cell.value;if(v&&typeof v==='object'&&'result'in v)v=v.result;return v}
-function txt(cell){const v=raw(cell);if(v instanceof Date)return v.toLocaleDateString('fr-FR',{timeZone:'UTC',weekday:'short',day:'2-digit',month:'2-digit'});
-  if(v&&typeof v==='object'&&v.richText)return v.richText.map(t=>t.text).join('').trim();return v==null?'':String(v).trim()}
-function colL(c){let s='';while(c>0){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=(c-1-m)/26}return s}
-const addr=(r,c)=>colL(c)+r;
-function analyze(ws,cfg){
-  const across=[],down=[],fills=new Map(),counts={};
-  for(let c=cfg.nameCol+1;c<=ws.columnCount;c++){const t=txt(ws.getCell(cfg.headerRow,c));across.push({i:c,label:t||colL(c)})}
-  for(let r=cfg.headerRow+1;r<=ws.rowCount;r++){const t=txt(ws.getCell(r,cfg.nameCol));if(!t){if(down.length)break;continue}down.push({i:r,label:t})}
-  const rowsAgents=cfg.orient!=='cols';
-  const agents=(rowsAgents?down:across).map(x=>({i:x.i,name:x.label})),dates=(rowsAgents?across:down).map(x=>({i:x.i,label:x.label}));
-  const rc=(a,d)=>rowsAgents?[a,d]:[d,a];
-  for(const a of agents)for(const d of dates){const [r,c]=rc(a.i,d.i),h=fillHex(ws.getCell(r,c));if(h){counts[h]=(counts[h]||0)+1;fills.set(a.i+':'+d.i,h)}}
-  while(dates.length&&!agents.some(a=>fills.has(a.i+':'+dates[dates.length-1].i))&&/^[A-Z]+$|^\d+$/.test(dates[dates.length-1].label))dates.pop();
-  return {agents,dates,fills,counts,rc}}
-function guess(ws){let headerRow=1;
-  for(let r=1;r<=Math.min(20,ws.rowCount);r++){let n=0;for(let c=2;c<=Math.min(ws.columnCount,40);c++)if(txt(ws.getCell(r,c)))n++;if(n>=3){headerRow=r;break}}
-  let dn=0;for(let r=headerRow+1;r<=Math.min(headerRow+10,ws.rowCount);r++)if(raw(ws.getCell(r,1))instanceof Date)dn++;
-  const cfg={headerRow,nameCol:1,orient:dn>=3?'cols':'rows',colors:[]};
-  cfg.colors=Object.keys(analyze(ws,cfg).counts).filter(isYellow);return cfg}
-const cfgOf=sh=>S.store?.config?.[sh]||(S.auto[sh]||=guess(S.wb.getWorksheet(sh)));
-function build(){const ws=S.wb.getWorksheet(S.sheet);S.grid=ws?analyze(ws,cfgOf(S.sheet)):null}
-const onSet=()=>{const c=new Set(cfgOf(S.sheet).colors),on=new Set();for(const [k,h] of S.grid.fills)if(c.has(h))on.add(k);return on};
-const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(w=>w.length>1);
-function myAgent(){const g=S.grid;if(!g)return null;const saved=ls.get('ast.me');let a=g.agents.find(x=>x.name===saved);if(a)return a;
-  const w=norm(S.me?.displayName);let best=null,bs=0,tie=false;for(const x of g.agents){const s=norm(x.name).filter(t=>w.includes(t)).length;if(s>bs){bs=s;best=x;tie=false}else if(s&&s===bs)tie=true}
-  return bs&&!tie?best:null}
+/* Dates → lignes du planning */
+const toD=s=>new Date(s+'T12:00:00Z');
+const rowOf=s=>4+Math.round((toD(s)-Date.UTC(YEAR,0,1,12))/864e5);
+const fmt=s=>toD(s).toLocaleDateString('fr-FR',{timeZone:'UTC',weekday:'short',day:'2-digit',month:'2-digit'});
+const period=(a,b)=>a===b?'le '+fmt(a):'du '+fmt(a)+' au '+fmt(b);
+const range=(c,a,b)=>{const r1=rowOf(a),r2=rowOf(b);return r1===r2?c+r1:c+r1+':'+c+r2};
+const inYear=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&s.startsWith(YEAR+'-');
+const plus=(s,n)=>{const d=toD(s);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+function nextMonday(){const n=new Date();let s=n.getFullYear()<YEAR?YEAR+'-01-01':n.getFullYear()>YEAR?YEAR+'-12-27':n.toISOString().slice(0,10);
+  for(let i=0;i<7;i++){if(toD(s).getUTCDay()===1&&inYear(s))return s;s=plus(s,1)}return YEAR+'-01-04'}
 
-/* ===== Données partagées (fichier JSON à côté du planning) ===== */
-async function loadStore(){const p=S.item.parentReference;let meta;
-  try{meta=await g('GET',`/drives/${p.driveId}/items/${p.id}:/${encodeURIComponent(STORE)}?$select=id,eTag`)}
-  catch(e){if(e.status!==404)throw e;meta=await g('PUT',`/drives/${p.driveId}/items/${p.id}:/${encodeURIComponent(STORE)}:/content`,JSON.stringify({v:1,config:{},directory:{},requests:[]}))}
-  const r=await g('GET',`/drives/${p.driveId}/items/${meta.id}/content`,null,{raw:true});
-  let d;try{d=JSON.parse(r.body)}catch(e){d={}}d.config||={};d.directory||={};d.requests||=[];
-  S.store=d;S.storeId=meta.id;S.storeTag=meta.eTag;
-  N.setPref('storeDrive',p.driveId);N.setPref('storeId',meta.id);N.setPref('email',S.email)}
-async function saveStore(mut){for(let k=0;k<3;k++){await loadStore();mut(S.store);
-  const r=await http('PUT',G+`/drives/${S.item.parentReference.driveId}/items/${S.storeId}/content`,{body:JSON.stringify(S.store),ifMatch:S.storeTag});
-  if(r.ok){S.storeTag=JSON.parse(r.body).eTag;return}if(r.status!==412)throw new Error(gErr(r))}throw new Error('Fichier occupé, réessayez.')}
+/* Ce qu'il faut changer dans Excel */
+function changes(q){const a=col(q.from),b=col(q.to),out=[];
+  out.push({cell:range(a,q.a1,q.a2),what:'retirer le jaune',who:q.from,when:period(q.a1,q.a2)});
+  out.push({cell:range(b,q.a1,q.a2),what:'mettre en jaune',who:q.to,when:period(q.a1,q.a2)});
+  if(q.type==='echange'){out.push({cell:range(b,q.b1,q.b2),what:'retirer le jaune',who:q.to,when:period(q.b1,q.b2)});out.push({cell:range(a,q.b1,q.b2),what:'mettre en jaune',who:q.from,when:period(q.b1,q.b2)})}
+  return out}
+const cellUrl=c=>PLANNING_URL+'&activeCell='+encodeURIComponent("'"+SHEET+"'!"+c.split(':')[0]);
+function message(q){return `Demande de changement d'astreinte (Planning 2027)\nDe : ${q.from}\nÀ : ${q.to}\n`+
+  (q.type==='echange'?`Échange : tu prends mon astreinte ${period(q.a1,q.a2)} et je prends la tienne ${period(q.b1,q.b2)}.`:`Remplacement : peux-tu prendre mon astreinte ${period(q.a1,q.a2)} ?`)+
+  `\nMotif : ${q.motif}\n\nRéponds OUI ou NON. Merci !`}
+function sendLink(q,chan){const c=S.contacts[q.to]||{},m=message(q);
+  if(chan==='whatsapp'){const n=(c.tel||'').replace(/\D/g,'').replace(/^0/,'33');return 'https://wa.me/'+n+'?text='+encodeURIComponent(m)}
+  if(chan==='mail')return 'mailto:'+(c.mail||'')+'?subject='+encodeURIComponent("Demande de changement d'astreinte – "+period(q.a1,q.a2))+'&body='+encodeURIComponent(m);
+  return 'sms:'+(c.tel||'').replace(/[^\d+]/g,'')+'?body='+encodeURIComponent(m)}
 
-/* ===== Démarrage ===== */
-async function resolvePlanning(){const sel='?$select=id,name,eTag,webUrl,parentReference';
-  try{return await g('GET','/shares/'+shareId(PLANNING_URL)+'/driveItem'+sel)}catch(e){}
-  const site=await g('GET',`/sites/${SITE_HOST}:${SITE_PATH}?$select=id`);
-  const drives=(await g('GET',`/sites/${site.id}/drives?$select=id,name,webUrl`)).value||[];
-  const d=drives.find(x=>x.name===LIB||decodeURIComponent(x.webUrl||'').endsWith('/'+LIB));
-  if(d)try{return await g('GET',`/drives/${d.id}/root:/${encodeURIComponent(FILE)}${sel}`)}catch(e){}
-  return await g('GET',`/sites/${site.id}/drive/root:/${encodeURIComponent(LIB)}/${encodeURIComponent(FILE)}${sel}`)}
-async function loadWorkbook(){const r=await g('GET',`/drives/${S.item.parentReference.driveId}/items/${S.item.id}/content`,null,{raw:true,b64:true});
-  const s=atob(r.body),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
-  const wb=new ExcelJS.Workbook();await wb.xlsx.load(u.buffer);S.wb=wb;
-  const names=wb.worksheets.map(w=>w.name),saved=ls.get('ast.sheet');
-  S.sheet=names.includes(saved)?saved:(names.find(n=>/astreinte/i.test(n))||names[0]);build()}
-async function start(){
-  if(!N){$('#main').innerHTML='<div class="center"><div class="logo">⇄</div><p>Le changement d\'astreinte fonctionne dans l\'application Android PN de France.</p><p><a href="'+esc(PLANNING_URL)+'" target="_blank" rel="noopener">Ouvrir le Planning 2027</a></p></div>';return}
-  if(!N.isLoggedIn())return loginView();
-  if(S.busy)return;S.busy=true;S.started=true;
-  const step=t=>$('#main').innerHTML='<div class="center muted">'+esc(t)+'</div>';
-  try{step('Connexion à votre compte SNCF…');S.me=await g('GET','/me?$select=displayName,mail,userPrincipalName');S.email=(S.me.mail||S.me.userPrincipalName||'').toLowerCase();
-    step('Recherche du Planning 2027…');S.item=await resolvePlanning();
-    step('Lecture des demandes…');await loadStore();
-    step('Téléchargement du planning Excel…');await loadWorkbook();
-    $('#nav').hidden=false;$('#sub').textContent=(S.me.displayName||S.email)+' · Planning 2027';
-    try{N.enableAlerts()}catch(e){}
-    render()}
-  catch(e){$('#main').innerHTML=`<div class="card"><b>Impossible d'accéder au Planning 2027.</b><p class="muted">${esc(e.message)}</p><p class="muted">Vérifiez que votre compte SNCF a bien accès au fichier SharePoint (dossier CAT PUYOO) et que l'appli est autorisée par la DSI.</p><div class="row"><button class="btn pri" id="retry">Réessayer</button><button class="btn" id="logout">Se déconnecter</button></div></div>`}
-  finally{S.busy=false}}
-window.onAuthDone=(ok,msg)=>{if(ok){toast('Connecté');start()}else{toast('Connexion refusée : '+msg,true);loginView()}};
-function loginView(){
-  $('#nav').hidden=true;
-  $('#main').innerHTML=`<div class="center"><div class="logo">⇄</div><h2>Connexion SNCF</h2><p class="muted">Connectez-vous avec votre adresse e-mail SNCF pour demander un changement d'astreinte et mettre à jour le Planning 2027.</p></div>
-  <label>Adresse e-mail SNCF<input id="lMail" type="email" autocomplete="email" placeholder="prenom.nom@sncf.fr" value="${esc(ls.get('ast.mail')||'')}"></label>
-  <button class="btn pri full" id="login">Se connecter avec mon compte SNCF</button>
-  <p class="muted" style="margin-top:16px">La connexion s'ouvre dans le navigateur (page Microsoft SNCF), puis revient automatiquement ici.</p>
-  <p><a href="${esc(PLANNING_URL)}" target="_blank" rel="noopener">Ouvrir le Planning 2027 sans se connecter</a></p>
-  <p class="muted" style="font-size:12px">${esc(window.PNUpd?PNUpd.info():'')}</p>`}
-
-/* ===== Affichage ===== */
-const mine=q=>q.toEmail?.toLowerCase()===S.email,sent=q=>q.fromEmail?.toLowerCase()===S.email;
-function render(){
-  const pend=S.store.requests.filter(q=>q.status==='en_attente'&&mine(q)).length;
+/* Écrans */
+function render(){const pend=S.reqs.filter(q=>q.status==='attente'||q.status==='acceptee').length;
   $('#badge').hidden=!pend;$('#badge').textContent=pend;
-  document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===S.tab));
-  ({planning:vPlan,demandes:vReq,historique:vHist,reglages:vSet})[S.tab]()}
-function vPlan(){const g=S.grid,m=$('#main');
-  if(!g||!g.agents.length){m.innerHTML=`<div class="card">Aucun agent trouvé dans la feuille « ${esc(S.sheet)} ». Réglez la lecture du fichier dans <b>Réglages</b>.</div>`;return}
-  const me=myAgent(),on=onSet(),pendCells=new Set();
-  S.store.requests.filter(q=>q.status==='en_attente'&&q.sheet===S.sheet).forEach(q=>q.moves.forEach(x=>pendCells.add(x.a)));
-  const myD=me?g.dates.filter(d=>on.has(me.i+':'+d.i)):[];
-  const sheets=S.wb.worksheets.map(w=>w.name);
-  let h=sheets.length>1?`<label>Feuille<select id="sheetSel">${sheets.map(n=>`<option ${n===S.sheet?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:'';
-  h+=me?`<div class="card"><b>Mes astreintes – ${esc(me.name)}</b> <span class="muted">(${myD.length})</span><div class="chips" style="margin-top:10px">${myD.map(d=>`<button class="chip" data-ask="${d.i}">${esc(d.label)} ⇄</button>`).join('')||'<span class="muted">Aucune astreinte sur cette feuille.</span>'}</div><p class="muted" style="margin:10px 0 0">Touchez une date pour demander un changement.</p></div>`
-    :`<div class="card pend">Choisissez votre nom dans <b>Réglages</b> pour voir vos astreintes.</div>`;
-  h+=`<div class="gw"><table><thead><tr><th class="n">Agent</th>${g.dates.map(d=>`<th>${esc(d.label)}</th>`).join('')}</tr></thead><tbody>${g.agents.map(a=>`<tr class="${me&&a.i===me.i?'me':''}"><th class="n">${esc(a.name)}</th>${g.dates.map(d=>{const k=a.i+':'+d.i,o=on.has(k),[r,c]=g.rc(a.i,d.i),own=o&&me&&a.i===me.i;return `<td class="${o?'a':''}${own?' mine':''}${pendCells.has(addr(r,c))?' p':''}" ${own?`data-ask="${d.i}"`:''}>${o?'A':''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="muted">Jaune = astreinte · cadre rouge = demande en attente. <a href="${esc(PLANNING_URL)}" target="_blank" rel="noopener">Ouvrir le Planning 2027 dans Excel</a></p>`;
-  m.innerHTML=h}
-function card(q,role){const st={en_attente:'En attente',acceptee:'Acceptée · planning mis à jour',refusee:'Refusée',annulee:'Annulée'}[q.status]||q.status;
-  const f=d=>new Date(d).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
-  return `<div class="card ${q.status==='en_attente'?'pend':''}"><span class="st ${esc(q.status)}">${esc(st)}</span>
-  <div class="big">${esc(q.dateA)}${q.type==='echange'?' ⇄ '+esc(q.dateB):''}</div>
-  <div>${q.type==='echange'?'Échange':'Remplacement'} · <b>${esc(q.fromName)}</b> → <b>${esc(q.toName)}</b> <span class="muted">(${esc(q.sheet)})</span></div>
-  <div class="motif"><b>Motif :</b> ${esc(q.motif)}</div>${q.comment?`<div class="muted">Réponse : ${esc(q.comment)}</div>`:''}
-  <div class="muted">Envoyée le ${f(q.createdAt)}${q.decidedAt?' · traitée le '+f(q.decidedAt):''}</div>
-  ${q.status==='en_attente'&&role==='to'?`<div class="row" style="margin-top:10px"><button class="btn pri" data-ok="${esc(q.id)}">Accepter</button><button class="btn red" data-ko="${esc(q.id)}">Refuser</button></div>`:''}
-  ${q.status==='en_attente'&&role==='from'?`<div class="row" style="margin-top:10px"><button class="btn" data-cancel="${esc(q.id)}">Annuler ma demande</button></div>`:''}</div>`}
-function vReq(){const all=[...S.store.requests].sort((a,b)=>b.createdAt-a.createdAt),rec=all.filter(mine),snt=all.filter(sent);
-  $('#main').innerHTML=`<h2>Reçues</h2>${rec.map(q=>card(q,'to')).join('')||'<p class="muted">Aucune demande reçue.</p>'}<h2>Envoyées</h2>${snt.map(q=>card(q,'from')).join('')||'<p class="muted">Aucune demande envoyée.</p>'}`;
-  try{N.markSeen(all.map(q=>q.id+':'+q.status).join(','))}catch(e){}}
-function vHist(){const a=S.store.requests.filter(q=>q.status==='acceptee').sort((x,y)=>y.decidedAt-x.decidedAt);
-  $('#main').innerHTML=`<h2>Changements validés (${a.length})</h2>${a.map(q=>card(q,'')).join('')||'<p class="muted">Aucun changement validé.</p>'}`}
-function vSet(){const g=S.grid,cfg={...cfgOf(S.sheet)},me=myAgent();S.cfgDraft=cfg;
-  $('#main').innerHTML=`<div class="card"><label>Je suis<select id="meSel"><option value="">— choisir —</option>${(g?.agents||[]).map(a=>`<option ${me&&a.i===me.i?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
-  <p class="muted" style="margin:0">Connecté : ${esc(S.me.displayName)} (${esc(S.email)})</p></div>
-  <div class="card"><b>Lecture du fichier – feuille « ${esc(S.sheet)} »</b><p class="muted">Réglage commun à toute l'équipe.</p>
-  <label>Disposition<select id="cOr"><option value="rows" ${cfg.orient!=='cols'?'selected':''}>Agents en lignes, dates en colonnes</option><option value="cols" ${cfg.orient==='cols'?'selected':''}>Dates en lignes, agents en colonnes</option></select></label>
-  <div class="row"><label>Ligne d'en-tête<input id="cHr" type="number" min="1" value="${cfg.headerRow}"></label><label>Colonne des libellés<input id="cNc" type="number" min="1" value="${cfg.nameCol}"></label></div>
-  <b>Couleurs = astreinte</b><div class="colors" style="margin-top:8px">${Object.entries(g?.counts||{}).sort((a,b)=>b[1]-a[1]).map(([h,n])=>`<label><input type="checkbox" data-col="${esc(h)}" ${cfg.colors.includes(h)?'checked':''}><span class="sw" style="background:#${esc(h)}"></span>#${esc(h)} · ${n} case(s)</label>`).join('')||'<span class="muted">Aucune case colorée trouvée avec ces réglages.</span>'}</div>
-  <p class="muted">${g?g.agents.length:0} agents · ${g?g.dates.length:0} dates</p>
-  <button class="btn pri full" id="cSave">Enregistrer pour l'équipe</button></div>
-  <div class="card"><a href="${esc(PLANNING_URL)}" target="_blank" rel="noopener">Ouvrir le Planning 2027 (Excel SharePoint)</a><div class="row" style="margin-top:12px"><button class="btn red" id="logout">Se déconnecter</button></div></div>`}
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===S.tab));
+  ({nouvelle:vNew,demandes:vReqs,contacts:vContacts})[S.tab]()}
+const opts=(sel,ex)=>'<option value="">— choisir —</option>'+AGENTS.filter(a=>a[0]!==ex).map(([n])=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('');
+function vNew(){const m=nextMonday();
+  $('#main').innerHTML=`<div class="card">
+  <label>Je suis<select id="nMe">${opts(S.me)}</select></label>
+  <label>Collègue sollicité<select id="nTo">${opts('',S.me)}</select></label>
+  <div class="seg"><label><input type="radio" name="typ" value="remplacement" checked>Remplacement</label><label><input type="radio" name="typ" value="echange">Échange</label></div>
+  <div class="row"><label>Mon astreinte du<input type="date" id="a1" min="${YEAR}-01-01" max="${YEAR}-12-31" value="${m}"></label><label>au<input type="date" id="a2" min="${YEAR}-01-01" max="${YEAR}-12-31" value="${plus(m,4)}"></label></div>
+  <div class="row" id="bw" hidden><label>Je prends la sienne du<input type="date" id="b1" min="${YEAR}-01-01" max="${YEAR}-12-31"></label><label>au<input type="date" id="b2" min="${YEAR}-01-01" max="${YEAR}-12-31"></label></div>
+  <label>Motif<textarea id="motif" maxlength="500" placeholder="Ex. : rendez-vous médical, formation, événement familial…"></textarea></label>
+  <div style="font-weight:600;font-size:15px;margin-bottom:6px">Prévenir le collègue par</div>
+  <div class="ch">${[['sms','SMS'],['whatsapp','WhatsApp'],['mail','E-mail']].map(([k,l])=>`<button data-ch="${k}" aria-pressed="${S.chan===k}">${l}</button>`).join('')}</div>
+  <p class="muted" id="cInfo"></p>
+  <button class="btn pri full" id="send">Envoyer la demande</button></div>
+  <p class="muted">Le message (avec le motif) s'ouvre dans votre appli SMS, WhatsApp ou mail : il ne reste qu'à appuyer sur Envoyer. Quand le collègue répond OUI, l'appli vous guide pour passer les cases en jaune dans le Planning 2027.</p>`;
+  syncNew()}
+function syncNew(){const to=$('#nTo')?.value,c=S.contacts[to]||{};
+  $('#cInfo').textContent=!to?'':S.chan==='mail'?(c.mail?'E-mail : '+c.mail:'Pas d\'e-mail enregistré pour '+to+' (onglet Contacts) : vous le choisirez dans votre appli mail.'):(c.tel?'Téléphone : '+c.tel:'Pas de numéro enregistré pour '+to+' (onglet Contacts) : vous le choisirez dans votre appli.')}
+function card(q){const st={attente:'En attente de réponse',acceptee:'Accepté · planning à mettre à jour',faite:'Planning mis à jour',refusee:'Refusé'}[q.status];
+  const cls={attente:'pend',acceptee:'pend',faite:'ok',refusee:'ko'}[q.status];
+  let h=`<div class="card ${cls}"><span class="st ${q.status}">${st}</span>
+  <div class="big">${esc(q.type==='echange'?'Échange':'Remplacement')} · ${esc(q.from)} → ${esc(q.to)}</div>
+  <div>${esc(period(q.a1,q.a2))}${q.type==='echange'?' ⇄ '+esc(period(q.b1,q.b2)):''}</div>
+  <div class="motif"><b>Motif :</b> ${esc(q.motif)}</div>
+  <div class="muted">Demandé le ${new Date(q.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</div>`;
+  if(q.status==='attente')h+=`<div class="row" style="margin-top:10px"><button class="btn pri" data-acc="${q.id}">Il a dit OUI</button><button class="btn red" data-ref="${q.id}">Il a dit NON</button></div><div class="row" style="margin-top:8px"><button class="btn" data-resend="${q.id}">Renvoyer le message</button></div>`;
+  if(q.status==='acceptee'||S.open===q.id&&q.status==='faite'){
+    h+=`<h2>Mettre à jour le Planning 2027</h2><p class="muted">Onglet « ${SHEET} ». Touchez « Modifier quand même » si Excel s'ouvre en lecture seule.</p>`;
+    changes(q).forEach((c,i)=>{h+=`<div class="step"><i>${i+1}</i><div><b>${esc(c.who)}</b> ${esc(c.when)} : <b><span class="sw" style="background:${c.what==='mettre en jaune'?'#ffff00':'#fff'}"></span>${esc(c.what)}</b><br><span class="cell">${esc(c.cell)}</span> <a class="btn" style="min-height:38px;margin-left:6px" href="${esc(cellUrl(c.cell))}" target="_blank" rel="noopener">Ouvrir ici</a></div></div>`});
+    h+=`<p class="muted">Dans Excel : sélectionnez les cases, puis Accueil › pot de peinture › jaune (ou « Aucun remplissage » pour retirer).</p>`;
+    if(q.status==='acceptee')h+=`<button class="btn pri full" data-done="${q.id}">C'est fait</button>`}
+  h+=`<div class="row" style="margin-top:8px"><button class="btn" data-del="${q.id}" style="flex:0 1 auto">Supprimer</button>${q.status==='faite'?`<button class="btn" data-show="${q.id}" style="flex:0 1 auto">${S.open===q.id?'Masquer':'Voir'} les cases</button>`:''}</div></div>`;
+  return h}
+function vReqs(){const l=[...S.reqs].sort((a,b)=>b.at-a.at);
+  $('#main').innerHTML=l.length?l.map(card).join(''):'<p class="muted" style="text-align:center;padding:30px 0">Aucune demande pour le moment.</p>'}
+function vContacts(){$('#main').innerHTML=`<p class="muted">Enregistrés uniquement sur ce téléphone, pour préremplir les messages.</p><div class="card">${AGENTS.map(([n,c])=>{const x=S.contacts[n]||{};
+  return `<div class="contact"><b>${esc(n)} <span class="muted">(colonne ${c})</span></b><div class="row"><input type="tel" placeholder="06 12 34 56 78" data-tel="${esc(n)}" value="${esc(x.tel||'')}"><input type="email" placeholder="prenom.nom@reseau.sncf.fr" data-mail="${esc(n)}" value="${esc(x.mail||'')}"></div></div>`}).join('')}</div>`}
 
-/* ===== Demande ===== */
-function openReq(dI){const g=S.grid,me=myAgent(),on=onSet();
-  $('#fA').innerHTML=g.dates.filter(d=>on.has(me.i+':'+d.i)).map(d=>`<option value="${d.i}" ${d.i===dI?'selected':''}>${esc(d.label)}</option>`).join('');
-  $('#fTo').innerHTML='<option value="">— choisir —</option>'+g.agents.filter(a=>a.i!==me.i).map(a=>`<option value="${a.i}">${esc(a.name)}</option>`).join('');
-  $('#fMail').value='';$('#fMotif').value='';document.querySelector('input[name=typ][value=remplacement]').checked=true;syncReq();$('#ovReq').hidden=false}
-function syncReq(){const g=S.grid,me=myAgent(),on=onSet(),to=+$('#fTo').value,a=+$('#fA').value,ech=document.querySelector('input[name=typ]:checked').value==='echange';
-  $('#fBw').hidden=!ech;const his=to?g.dates.filter(d=>on.has(to+':'+d.i)&&!on.has(me.i+':'+d.i)):[];
-  $('#fB').innerHTML=his.map(d=>`<option value="${d.i}">${esc(d.label)}</option>`).join('')||'<option value="">Aucune date disponible</option>';
-  $('#fInfo').textContent=to&&on.has(to+':'+a)?'⚠ Ce collègue est déjà d\'astreinte à cette date.':''}
-async function findMail(){const to=+$('#fTo').value,a=S.grid.agents.find(x=>x.i===to);if(!a)return;
-  const known=S.store.directory[a.name];if(known){$('#fMail').value=known;return}
-  $('#fMail').placeholder='Recherche…';
-  try{const r=await g('GET',`/me/people?$search=${encodeURIComponent('"'+a.name+'"')}&$top=3&$select=displayName,scoredEmailAddresses`);
-    const p=(r.value||[]).find(x=>x.scoredEmailAddresses?.length);if(p&&+$('#fTo').value===to)$('#fMail').value=p.scoredEmailAddresses[0].address}catch(e){}
-  $('#fMail').placeholder='prenom.nom@sncf.fr'}
-function mailHtml(lines){return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px">${lines.join('<br>')}<br><br><a href="${esc(PLANNING_URL)}">Ouvrir le Planning 2027</a><br><span style="color:#777">Répondez depuis l'application PN de France › Sections › Changement d'astreinte.</span></div>`}
-async function mail(to,subject,lines){await g('POST','/me/sendMail',{message:{subject,body:{contentType:'HTML',content:mailHtml(lines)},toRecipients:[{emailAddress:{address:to}}]},saveToSentItems:true})}
-async function sendReq(e){e.preventDefault();const g=S.grid,me=myAgent(),on=onSet();
-  const a=+$('#fA').value,to=+$('#fTo').value,ech=document.querySelector('input[name=typ]:checked').value==='echange',b=+$('#fB').value,email=$('#fMail').value.trim().toLowerCase(),motif=$('#fMotif').value.trim();
-  if(!a||!to)return toast('Choisissez la date et le collègue.',true);
-  if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email))return toast("Indiquez l'e-mail SNCF du collègue.",true);
-  if(motif.length<5)return toast('Merci de préciser le motif.',true);
-  if(on.has(to+':'+a))return toast('Ce collègue est déjà d\'astreinte à cette date.',true);
-  if(ech&&!b)return toast('Choisissez la date reprise en échange.',true);
-  const toA=g.agents.find(x=>x.i===to),lab=i=>g.dates.find(d=>d.i===i).label,A=(ag,d)=>addr(...g.rc(ag,d));
-  const moves=[{a:A(me.i,a),b:A(to,a),label:lab(a)}];if(ech)moves.push({a:A(to,b),b:A(me.i,b),label:lab(b)});
-  const q={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sheet:S.sheet,type:ech?'echange':'remplacement',fromName:me.name,fromEmail:S.email,toName:toA.name,toEmail:email,moves,dateA:lab(a),dateB:ech?lab(b):'',motif,status:'en_attente',createdAt:Date.now()};
-  const btn=$('#fSend');btn.disabled=true;btn.textContent='Envoi…';
-  try{await saveStore(s=>{s.requests.push(q);s.directory[toA.name]=email});
-    try{await mail(email,`Demande de changement d'astreinte – ${q.dateA}`,[`Bonjour ${esc(toA.name)},`,'',`<b>${esc(me.name)}</b> vous demande ${ech?`d'échanger son astreinte du <b>${esc(q.dateA)}</b> contre la vôtre du <b>${esc(q.dateB)}</b>`:`de reprendre son astreinte du <b>${esc(q.dateA)}</b>`}.`,`<b>Motif :</b> ${esc(motif)}`]);toast('Demande envoyée à '+toA.name+' (notification + e-mail).')}
-    catch(err){toast('Demande enregistrée, mais e-mail non envoyé : '+err.message,true)}
-    $('#ovReq').hidden=true;S.tab='demandes';render()}
-  catch(err){toast('Envoi impossible : '+err.message,true)}
-  finally{btn.disabled=false;btn.textContent='Envoyer la demande'}}
-
-/* ===== Réponse : modification en ligne du fichier Excel ===== */
-async function applyMoves(q){const it=S.item,ws=`/drives/${it.parentReference.driveId}/items/${it.id}/workbook/worksheets('${encodeURIComponent(q.sheet.replace(/'/g,"''"))}')`;
-  const rng=a=>`${ws}/range(address='${a}')`,colors=new Set(cfgOf(q.sheet).colors);
-  const isOn=c=>!!c&&colors.has(c.replace('#','').toUpperCase()),none=c=>!c||/^#?FFFFFF$/i.test(c);
-  const cells=[...new Set(q.moves.flatMap(m=>[m.a,m.b]))];
-  const rd=await batch(cells.flatMap(a=>[{m:'GET',u:rng(a)+'/format/fill'},{m:'GET',u:rng(a)+'?$select=values,formulas'}]));
-  const info={};cells.forEach((a,k)=>{const f=rd[2*k],v=rd[2*k+1];if(f.status>=300||v.status>=300)throw new Error('Lecture du fichier impossible ('+(f.body?.error?.message||v.body?.error?.message||f.status)+')');
-    info[a]={color:f.body.color,val:v.body.values?.[0]?.[0]??'',formula:String(v.body.formulas?.[0]?.[0]??'').startsWith('=')}});
-  for(const m of q.moves)if(!isOn(info[m.a].color)||isOn(info[m.b].color))return false;
-  const w=[];for(const m of q.moves){const A=info[m.a],B=info[m.b];
-    w.push({m:'PATCH',u:rng(m.b)+'/format/fill',b:{color:A.color}});
-    w.push(none(B.color)?{m:'POST',u:rng(m.a)+'/format/fill/clear',b:{}}:{m:'PATCH',u:rng(m.a)+'/format/fill',b:{color:B.color}});
-    if(!A.formula&&!B.formula&&A.val!==B.val){w.push({m:'PATCH',u:rng(m.a),b:{values:[[B.val]]}});w.push({m:'PATCH',u:rng(m.b),b:{values:[[A.val]]}})}}
-  const res=await batch(w);const bad=res.find(r=>r.status>=300);if(bad)throw new Error('Écriture refusée : '+(bad.body?.error?.message||bad.status));return true}
-async function decide(e){e.preventDefault();const {id,ok}=S.dec,q=S.store.requests.find(x=>x.id===id);if(!q)return;
-  const btn=$('#dOk');btn.disabled=true;btn.textContent=ok?'Mise à jour du planning…':'Envoi…';const com=$('#dCom').value.trim();
-  try{if(ok){const done=await applyMoves(q);
-      if(!done){await saveStore(s=>{const r=s.requests.find(x=>x.id===id);if(r){r.status='annulee';r.decidedAt=Date.now();r.comment='Annulée : le planning a changé depuis la demande.'}});$('#ovDec').hidden=true;toast('Le planning a changé depuis la demande : elle est annulée.',true);render();return}}
-    await saveStore(s=>{const r=s.requests.find(x=>x.id===id);if(r){r.status=ok?'acceptee':'refusee';r.decidedAt=Date.now();r.decidedBy=S.email;r.comment=com}});
-    try{await mail(q.fromEmail,`Astreinte du ${q.dateA} : demande ${ok?'acceptée':'refusée'}`,[`Bonjour ${esc(q.fromName)},`,'',`<b>${esc(q.toName)}</b> a <b>${ok?'accepté':'refusé'}</b> votre demande pour l'astreinte du ${esc(q.dateA)}${q.dateB?' ⇄ '+esc(q.dateB):''}.`,ok?'Le Planning 2027 a été mis à jour (cases jaunes).':'',com?`<b>Commentaire :</b> ${esc(com)}`:''])}catch(err){}
-    $('#ovDec').hidden=true;toast(ok?'Accepté : le Planning 2027 est mis à jour.':'Demande refusée.');
-    if(ok){await loadWorkbook()}render()}
-  catch(err){toast(err.message,true)}
-  finally{btn.disabled=false;btn.textContent=ok?'Accepter et mettre à jour le planning':'Refuser'}}
-
-/* ===== Événements ===== */
-document.addEventListener('click',async e=>{const t=e.target.closest('button,td');if(!t)return;
-  if(t.dataset.t){S.tab=t.dataset.t;render()}
-  else if(t.dataset.ask&&myAgent())openReq(+t.dataset.ask);
-  else if(t.dataset.close)$('#'+t.dataset.close).hidden=true;
-  else if(t.dataset.ok||t.dataset.ko){const ok=!!t.dataset.ok,q=S.store.requests.find(x=>x.id===(t.dataset.ok||t.dataset.ko));S.dec={id:q.id,ok};
-    $('#dT').textContent=ok?'Accepter la demande':'Refuser la demande';
-    $('#dTxt').textContent=ok?`Vous prenez l'astreinte du ${q.dateA}${q.type==='echange'?` et ${q.fromName} reprend la vôtre du ${q.dateB}`:''}. Les cases jaunes du Planning 2027 seront déplacées immédiatement.`:`${q.fromName} sera prévenu par e-mail.`;
-    $('#dOk').textContent=ok?'Accepter et mettre à jour le planning':'Refuser';$('#dCom').value='';$('#ovDec').hidden=false}
-  else if(t.dataset.cancel){try{await saveStore(s=>{const r=s.requests.find(x=>x.id===t.dataset.cancel);if(r&&r.status==='en_attente'){r.status='annulee';r.decidedAt=Date.now()}});render()}catch(err){toast(err.message,true)}}
-  else if(t.id==='login'){const mail=$('#lMail').value.trim(),cid=CLIENT_ID.trim();
-    if(!/@/.test(mail))return toast('Indiquez votre e-mail SNCF.',true);if(!cid)return toast("La connexion SNCF n'est pas encore activée : elle attend l'accord de la DSI.",true);
-    ls.set('ast.mail',mail);N.login(cid,mail)}
-  else if(t.id==='logout'){N.logout();S.store=null;loginView()}
-  else if(t.id==='retry'){start()}
-  else if(t.id==='reload'){if(S.item&&!S.busy){S.busy=true;toast('Actualisation…');try{await loadStore();await loadWorkbook();render()}catch(err){toast(err.message,true)}finally{S.busy=false}}else start()}
-  else if(t.id==='cSave'){const c=S.cfgDraft;try{await saveStore(s=>{s.config[S.sheet]=c});build();toast('Réglages enregistrés pour l\'équipe.');render()}catch(err){toast(err.message,true)}}});
+/* Actions */
+function go(url){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.t){S.tab=t.dataset.t;S.open=null;render();window.scrollTo(0,0)}
+  else if(t.dataset.ch){S.chan=t.dataset.ch;save();document.querySelectorAll('[data-ch]').forEach(b=>b.setAttribute('aria-pressed',b===t));syncNew()}
+  else if(t.id==='send'){const me=$('#nMe').value,to=$('#nTo').value,typ=document.querySelector('input[name=typ]:checked').value,a1=$('#a1').value,a2=$('#a2').value||a1,b1=$('#b1').value,b2=$('#b2').value||b1,motif=$('#motif').value.trim();
+    if(!me)return toast('Choisissez votre nom.',true);if(!to)return toast('Choisissez le collègue.',true);
+    if(!inYear(a1)||!inYear(a2)||a2<a1)return toast('Vérifiez les dates de votre astreinte ('+YEAR+').',true);
+    if(typ==='echange'&&(!inYear(b1)||!inYear(b2)||b2<b1))return toast('Vérifiez les dates reprises en échange.',true);
+    if(motif.length<3)return toast('Merci d\'écrire le motif.',true);
+    const q={id:Date.now().toString(36),from:me,to,type:typ,a1,a2,b1:typ==='echange'?b1:'',b2:typ==='echange'?b2:'',motif,status:'attente',at:Date.now(),chan:S.chan};
+    S.me=me;S.reqs.push(q);save();go(sendLink(q,S.chan));toast('Demande prête : envoyez le message.');S.tab='demandes';setTimeout(render,400)}
+  else{const id=t.dataset.acc||t.dataset.ref||t.dataset.done||t.dataset.del||t.dataset.resend||t.dataset.show,q=S.reqs.find(x=>x.id===id);if(!q)return;
+    if(t.dataset.acc){q.status='acceptee';toast('Super ! Mettez à jour le planning ci-dessous.')}
+    else if(t.dataset.ref)q.status='refusee';
+    else if(t.dataset.done){q.status='faite';toast('Changement terminé.')}
+    else if(t.dataset.del)S.reqs=S.reqs.filter(x=>x!==q);
+    else if(t.dataset.resend)return go(sendLink(q,q.chan||S.chan));
+    else if(t.dataset.show)S.open=S.open===q.id?null:q.id;
+    save();render()}});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.id==='sheetSel'){S.sheet=t.value;ls.set('ast.sheet',t.value);build();render()}
-  else if(t.id==='meSel'){ls.set('ast.me',t.value||null);toast(t.value?'Vous êtes '+t.value:'Nom effacé')}
-  else if(['cOr','cHr','cNc'].includes(t.id)||t.dataset.col){const c=S.cfgDraft;c.orient=$('#cOr').value;c.headerRow=Math.max(1,+$('#cHr').value||1);c.nameCol=Math.max(1,+$('#cNc').value||1);
-    const prev=c.colors;S.grid=analyze(S.wb.getWorksheet(S.sheet),c);c.colors=t.dataset.col?[...document.querySelectorAll('[data-col]:checked')].map(x=>x.dataset.col):Object.keys(S.grid.counts).filter(h=>prev.includes(h)||isYellow(h));
-    S.store.config[S.sheet]=c;vSet();S.store.config[S.sheet]=c}
-  else if(t.id==='fTo'){syncReq();findMail()}
-  else if(['fA','fB'].includes(t.id)||t.name==='typ')syncReq()});
-$('#fReq').addEventListener('submit',sendReq);$('#fDec').addEventListener('submit',decide);
-start();
+  if(t.id==='nMe'){S.me=t.value;save();const to=$('#nTo').value;$('#nTo').innerHTML=opts(to===S.me?'':to,S.me);syncNew()}
+  else if(t.id==='nTo')syncNew();
+  else if(t.name==='typ'){const ech=t.value==='echange';$('#bw').hidden=!ech;if(ech&&!$('#b1').value){const a=$('#a1').value;if(inYear(a)){$('#b1').value=plus(a,7);$('#b2').value=plus($('#a2').value||a,7)}}}
+  else if(t.id==='a1'&&inYear(t.value)&&(!$('#a2').value||$('#a2').value<t.value))$('#a2').value=plus(t.value,4);
+  else if(t.dataset.tel!==undefined||t.dataset.mail!==undefined){const n=t.dataset.tel||t.dataset.mail;S.contacts[n]={...(S.contacts[n]||{}),[t.dataset.tel?'tel':'mail']:t.value.trim()};save();toast('Contact enregistré.')}});
+render();
 }
 </script>
 </body>
