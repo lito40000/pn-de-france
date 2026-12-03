@@ -101,7 +101,7 @@ function render(){
   const list = C.filter(c => !q || norm(c.n + ' ' + c.r + ' ' + c.m).includes(q) || (digits(q) && (digits(c.t) + ' ' + digits(c.t2)).includes(digits(q))))
                 .sort((a, b) => a.n.localeCompare(b.n, 'fr'));
   $('#sub').textContent = 'CAT Puyoo · ' + C.length + ' contact' + (C.length > 1 ? 's' : '');
-  if(!list.length){ $('#main').innerHTML = '<div class="empty">' + (C.length ? 'Aucun contact trouvé.' : 'Aucun contact pour l\'instant.<br>Touche « + Ajouter ».') + '</div>'; return; }
+  if(!list.length){ $('#main').innerHTML = '<div class="empty">' + (C.length ? 'Aucun contact trouvé.' : ((window.PN_AGENTS || []).length ? 'Aucun contact pour l\'instant.<br>Touche « + Ajouter ».' : 'La liste de l\'équipe CAT Puyoo arrive avec la <b>nouvelle version de l\'appli (v1.48)</b> : installe-la pour la retrouver.<br><br>Tu peux aussi ajouter tes contacts avec « + Ajouter ».')) + '</div>'; return; }
   let html = '', last = '';
   for(const c of list){
     const L = (c.n[0] || '#').toUpperCase();
