@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Annuaire téléphonique</title>
+<style>
+:root{--bg:#0d1b26;--card:#141f29;--line:#22323f;--border:#2a3b49;--ink:#eef3f7;--muted:#8fa3b3;--accent:#ff5a4e;--blue:#2b7de9;--ok:#4fd18a;
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + var(--safe-t)) 14px 10px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:10px}
+.back{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;font-size:22px;flex:none}
+h1{font-size:20px;line-height:1.15;margin:0;flex:1}h1 small{display:block;font-size:13px;color:var(--muted);font-weight:500}
+.add{flex:none;height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--accent);color:#fff;font:700 15px inherit;font-family:inherit;cursor:pointer}
+.search{margin-top:10px;position:relative}
+.search input{width:100%;height:46px;border-radius:12px;border:1px solid var(--border);background:#0f1720;color:var(--ink);font:inherit;padding:0 14px 0 40px}
+.search svg{position:absolute;left:13px;top:14px;opacity:.6}
+main{padding:12px 14px calc(40px + var(--safe-b))}
+.letter{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:1px;margin:16px 4px 6px}
+.c{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:10px}
+.hd{display:flex;align-items:center;gap:12px}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff}
+.who{flex:1}.who b{display:block;font-size:17px}.who span{display:block;color:var(--muted);font-size:14px}
+.edit{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:17px;cursor:pointer}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.acts a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px;border-radius:12px;text-decoration:none;color:var(--ink);background:#0f1922;border:1px solid var(--border);font-size:12px;font-weight:600}
+.acts a.call{background:#1f7a46;border-color:#1f7a46;color:#fff}
+.acts a.off{opacity:.3;pointer-events:none}
+.empty{color:var(--muted);text-align:center;padding:30px 10px}
+.sheet{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end}
+.sheet .in{width:100%;max-width:560px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px calc(18px + var(--safe-b));max-height:92vh;overflow:auto}
+.sheet h2{margin:0 0 12px;font-size:19px}
+label{display:grid;gap:5px;font-weight:600;font-size:14px;margin-bottom:12px;color:var(--muted)}
+input{width:100%;background:#0f1720;border:1px solid var(--border);border-radius:10px;padding:11px 12px;min-height:46px;color:var(--ink);font:inherit;font-size:16px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}.btn.del{color:var(--accent);border-color:#ff5a4e66}
+.note{color:var(--muted);font-size:13px;margin:4px 2px 14px}
+#toast{position:fixed;left:50%;bottom:calc(18px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-weight:600;z-index:40;max-width:92vw}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><a class="back" href="index.html" aria-label="Retour à la carte">‹</a>
+    <h1>Annuaire téléphonique<small id="sub">CAT Puyoo</small></h1>
+    <button class="add" id="add">+ Ajouter</button></div>
+  <div class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Rechercher un nom, une fonction, un numéro…" autocomplete="off">
+  </div>
+</header>
+<main id="main"></main>
+<div class="sheet" id="form" hidden><div class="in">
+  <h2 id="fTitle">Contact</h2>
+  <label>Nom<input id="fN" autocomplete="off" placeholder="NOM Prénom"></label>
+  <label>Fonction / service<input id="fR" autocomplete="off" placeholder="Ex. Chef d'équipe, Régulateur, Astreinte…"></label>
+  <div class="row"><label>Téléphone<input id="fT" type="tel" placeholder="06 12 34 56 78"></label><label>2ᵉ téléphone<input id="fT2" type="tel" placeholder="05 …"></label></div>
+  <label>E-mail<input id="fM" type="email" placeholder="prenom.nom@reseau.sncf.fr"></label>
+  <p class="note">Enregistré uniquement sur ce téléphone.</p>
+  <div class="row"><button class="btn" id="fCancel">Annuler</button><button class="btn pri" id="fSave">Enregistrer</button></div>
+  <button class="btn del" id="fDel" style="width:100%;margin-top:10px">Supprimer ce contact</button>
+</div></div>
+<div id="toast" hidden></div>
+<script src="agents.js" onerror="window.PN_AGENTS=window.PN_AGENTS||[]"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+            set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }};
+let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 2500); };
+
+// Contacts: kept from the old "Changement d'astreinte" page (ast2.contacts) + the team list
+let C = ls.get('annuaire', null);
+if(!Array.isArray(C)){
+  C = [];
+  const old = ls.get('ast2.contacts', {});
+  const names = new Set([...(window.PN_AGENTS || []), ...Object.keys(old)]);
+  names.forEach(n => { const o = old[n] || {}; C.push({id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n, r:'', t:o.tel || '', t2:'', m:o.mail || ''}); });
+  ls.set('annuaire', C);
+} else if((window.PN_AGENTS || []).length){
+  const have = new Set(C.map(c => c.n.toUpperCase()));
+  let added = 0;
+  window.PN_AGENTS.forEach(n => { if(!have.has(n.toUpperCase())){ C.push({id:Date.now().toString(36) + n, n, r:'', t:'', t2:'', m:''}); added++; } });
+  if(added) ls.set('annuaire', C);
+}
+const save = () => ls.set('annuaire', C);
+
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const digits = s => String(s || '').replace(/[^\d+]/g, '');
+const fmt = s => { const d = digits(s); return /^0\d{9}$/.test(d) ? d.replace(/(\d{2})(?=\d)/g, '$1 ') : (s || ''); };
+const intl = s => { const d = digits(s); return d.startsWith('+') ? d.slice(1) : d.startsWith('0') ? '33' + d.slice(1) : d; };
+const COLORS = ['#e8261b', '#2b7de9', '#1f9d6b', '#b05ce0', '#e07b1a', '#0d9bb3', '#c2185b', '#5c6bc0'];
+const color = n => { let h = 0; for(const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+const initials = n => n.split(/[\s-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+function render(){
+  const q = norm($('#q').value);
+  const list = C.filter(c => !q || norm(c.n + ' ' + c.r + ' ' + c.m).includes(q) || (digits(q) && (digits(c.t) + ' ' + digits(c.t2)).includes(digits(q))))
+                .sort((a, b) => a.n.localeCompare(b.n, 'fr'));
+  $('#sub').textContent = 'CAT Puyoo · ' + C.length + ' contact' + (C.length > 1 ? 's' : '');
+  if(!list.length){ $('#main').innerHTML = '<div class="empty">' + (C.length ? 'Aucun contact trouvé.' : 'Aucun contact pour l\'instant.<br>Touche « + Ajouter ».') + '</div>'; return; }
+  let html = '', last = '';
+  for(const c of list){
+    const L = (c.n[0] || '#').toUpperCase();
+    if(L !== last && !q){ html += '<div class="letter">' + esc(L) + '</div>'; last = L; }
+    const t = digits(c.t), t2 = digits(c.t2);
+    html += '<div class="c"><div class="hd"><div class="av" style="background:' + color(c.n) + '">' + esc(initials(c.n)) + '</div>'
+      + '<div class="who"><b>' + esc(c.n) + '</b><span>' + esc([c.r, fmt(c.t), fmt(c.t2)].filter(Boolean).join(' · ') || 'Pas de numéro — touche ✎') + '</span></div>'
+      + '<button class="edit" data-e="' + esc(c.id) + '" aria-label="Modifier">✎</button></div>'
+      + '<div class="acts">'
+      + '<a class="call' + (t ? '' : ' off') + '" href="tel:' + esc(t) + '">📞<span>Appeler</span></a>'
+      + '<a class="' + (t ? '' : 'off') + '" href="sms:' + esc(t) + '">💬<span>SMS</span></a>'
+      + '<a class="' + (t ? '' : 'off') + '" href="https://wa.me/' + esc(intl(t)) + '" target="_blank" rel="noopener">🟢<span>WhatsApp</span></a>'
+      + (t2 ? '<a href="tel:' + esc(t2) + '">☎️<span>2ᵉ numéro</span></a>'
+            : '<a class="' + (c.m ? '' : 'off') + '" href="mailto:' + esc(c.m) + '">✉️<span>E-mail</span></a>')
+      + '</div></div>';
+  }
+  $('#main').innerHTML = html;
+}
+
+let editing = null;
+function openForm(c){
+  editing = c;
+  $('#fTitle').textContent = c ? 'Modifier le contact' : 'Nouveau contact';
+  $('#fN').value = c ? c.n : ''; $('#fR').value = c ? c.r : ''; $('#fT').value = c ? c.t : ''; $('#fT2').value = c ? c.t2 : ''; $('#fM').value = c ? c.m : '';
+  $('#fDel').hidden = !c;
+  $('#form').hidden = false;
+  if(!c) setTimeout(() => $('#fN').focus(), 50);
+}
+const closeForm = () => { $('#form').hidden = true; editing = null; };
+$('#add').onclick = () => openForm(null);
+$('#fCancel').onclick = closeForm;
+$('#form').addEventListener('click', e => { if(e.target.id === 'form') closeForm(); });
+$('#fSave').onclick = () => {
+  const n = $('#fN').value.trim();
+  if(!n){ toast('Indique au moins un nom.'); return; }
+  const v = {n, r:$('#fR').value.trim(), t:$('#fT').value.trim(), t2:$('#fT2').value.trim(), m:$('#fM').value.trim()};
+  if(editing) Object.assign(editing, v); else C.push(Object.assign({id:Date.now().toString(36)}, v));
+  save(); closeForm(); render(); toast('Contact enregistré.');
+};
+$('#fDel').onclick = () => {
+  if(!editing) return;
+  if($('#fDel').dataset.sure !== '1'){ $('#fDel').dataset.sure = '1'; $('#fDel').textContent = 'Touche encore pour confirmer'; setTimeout(() => { $('#fDel').dataset.sure = ''; $('#fDel').textContent = 'Supprimer ce contact'; }, 3000); return; }
+  C = C.filter(c => c !== editing); save(); closeForm(); render(); toast('Contact supprimé.');
+  $('#fDel').dataset.sure = ''; $('#fDel').textContent = 'Supprimer ce contact';
+};
+$('#main').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if(b) openForm(C.find(c => c.id === b.dataset.e)); });
+$('#q').addEventListener('input', render);
+// Android back button
+window.closeSheetIfOpen = () => { if(!$('#form').hidden){ closeForm(); return true; } location.href = 'index.html'; return true; };
+render();
+})();
+</script>
+</body>
+</html>

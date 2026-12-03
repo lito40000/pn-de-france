@@ -5,7 +5,8 @@ Usage : python3 tools/publish_web.py ../pn-de-france-web [--min-apk N] [fichier 
 Copie les fichiers de app/src/main/assets/www vers <dépôt>/www et écrit www/manifest.json
 (empreinte SHA-256 de chaque fichier). L'appli (WebUpdater.java) télécharge les fichiers
 dont l'empreinte a changé. Il suffit ensuite de pousser le dépôt public.
-Par défaut, publie les pages écrites à la main : index.html et astreinte.html.
+Par défaut, publie les pages écrites à la main : index.html et annuaire.html.
+--remove FICHIER retire un fichier du manifeste (et du dépôt public).
 """
 import hashlib
 import json
@@ -15,7 +16,7 @@ import sys
 import time
 
 SRC = "app/src/main/assets/www"
-DEFAULT = ["index.html", "astreinte.html"]
+DEFAULT = ["index.html", "annuaire.html"]
 
 
 def main():
@@ -27,6 +28,11 @@ def main():
     if args[:1] == ["--min-apk"]:
         min_apk = int(args[1])
         args = args[2:]
+    removed = []
+    while "--remove" in args:
+        i = args.index("--remove")
+        removed.append(args[i + 1])
+        del args[i:i + 2]
     files = args or DEFAULT
     os.makedirs(dest, exist_ok=True)
     man_path = os.path.join(dest, "manifest.json")
@@ -38,6 +44,11 @@ def main():
         shutil.copyfile(src, out)
         man["files"][f] = hashlib.sha256(open(out, "rb").read()).hexdigest()
         print("publié :", f, man["files"][f][:12])
+    for f in removed:
+        man["files"].pop(f, None)
+        if os.path.exists(os.path.join(dest, f)):
+            os.remove(os.path.join(dest, f))
+        print("retiré :", f)
     if min_apk:
         man["minApk"] = min_apk
     man["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S")
