@@ -64,33 +64,51 @@
   }
   if(U && P) tick();
 
-  // Vitesse proportionnelle à l'appui (avance et recul) :
-  // - appui simple : 1 photo ;
-  // - appuis rapprochés : chaque appui fait avancer de plus en plus de photos (plus tu tapes vite, plus ça va vite) ;
-  // - appui long : pleine vitesse (~10 photos/s), comme un train, jusqu'au relâchement.
-  var HOLD = {first:350, start:200, min:100, accel:0.8, burstGap:100, tapWindow:900, maxPerTap:6};
-  var holdT = null, holdDir = 0, taps = [], burstT = null;
-  var burst = function(dir, n){
-    clearTimeout(burstT);
-    var k = 0; var go = function(){ if(k++ >= n) return; window.__pnStep(dir); burstT = setTimeout(go, HOLD.burstGap); }; go();
+  // Vitesse proportionnelle à l'appui (avance et recul), au rythme où Imajnet charge les photos :
+  // - chaque photo demandée attend qu'Imajnet ait changé de PK (sinon on réessaie : plus de « loupés ») ;
+  // - appuis rapprochés : chaque appui demande plus de photos (plus tu tapes vite, plus ça va vite) ;
+  // - appui long : pleine vitesse, aussi vite qu'Imajnet affiche les photos, jusqu'au relâchement.
+  var HOLD = {longAfter:250, gap:20, wait:900, retries:2, tapWindow:900, maxPerTap:8};
+  var Q = {dir:0, left:0, held:false, busy:false};
+  var holdT = null, taps = [];
+  var pkText = function(){
+    var all = document.querySelectorAll('div,span,b,strong,p');
+    for(var i = 0; i < all.length; i++){
+      var e = all[i]; if(e.children.length) continue;
+      var t = (e.textContent || '').trim();
+      if(/^\d{1,4}\+\d{3}$/.test(t) && vis(e)) return t;
+    }
+    return null;
+  };
+  var pump = function(){
+    if(Q.busy || !Q.dir || (Q.left <= 0 && !Q.held)) return;
+    Q.busy = true;
+    var dir = Q.dir, before = pkText(), tries = 0, t0;
+    var send = function(){
+      t0 = Date.now(); window.__pnStep(dir);
+      var check = function(){
+        if(Q.dir !== dir){ Q.busy = false; pump(); return; }
+        var now = pkText();
+        if(before === null ? Date.now() - t0 > 250 : now !== before){ Q.busy = false; if(!Q.held) Q.left--; setTimeout(pump, HOLD.gap); return; }
+        if(Date.now() - t0 > HOLD.wait){ if(tries++ < HOLD.retries){ send(); return; } Q.busy = false; if(!Q.held) Q.left--; setTimeout(pump, HOLD.gap); return; }
+        setTimeout(check, 40);
+      };
+      setTimeout(check, 40);
+    };
+    send();
   };
   window.__pnHold = function(dir){
-    clearTimeout(holdT); holdDir = dir;
-    if(!dir) return;
+    clearTimeout(holdT);
+    if(!dir){ Q.held = false; return; }
+    if(Q.dir !== dir){ Q.dir = dir; Q.left = 0; taps = []; }
     var now = Date.now();
-    taps = taps.filter(function(t){ return t.d === dir && now - t.t < HOLD.tapWindow * 3; });
-    var last = taps.length ? taps[taps.length - 1].t : 0;
-    if(last && now - last > HOLD.tapWindow) taps = [];
-    taps.push({t:now, d:dir});
+    if(taps.length && now - taps[taps.length - 1] > HOLD.tapWindow) taps = [];
+    taps.push(now); if(taps.length > 4) taps.shift();
     var n = 1;
-    if(taps.length >= 2){
-      var span = (taps[taps.length - 1].t - taps[Math.max(0, taps.length - 4)].t) / (Math.min(taps.length, 4) - 1);   // écart moyen entre appuis
-      n = Math.max(1, Math.min(HOLD.maxPerTap, Math.round(800 / Math.max(span, 80))));
-    }
-    burst(dir, n);
-    var delay = HOLD.start;
-    var loop = function(){ if(holdDir !== dir) return; clearTimeout(burstT); window.__pnStep(dir); delay = Math.max(HOLD.min, delay * HOLD.accel); holdT = setTimeout(loop, delay); };
-    holdT = setTimeout(loop, HOLD.first);
+    if(taps.length >= 2){ var span = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); n = Math.max(1, Math.min(HOLD.maxPerTap, Math.round(800 / Math.max(span, 80)))); }
+    Q.left += n;
+    pump();
+    holdT = setTimeout(function(){ Q.held = true; pump(); }, HOLD.longAfter);
   };
   // Boutons de volume (appli Android) : +1 avance d'une photo, -1 recule.
   // On touche les flèches rondes ↑ / ↓ en bas à gauche de la photo ; sinon flèches du clavier.
