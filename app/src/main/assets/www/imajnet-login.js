@@ -61,4 +61,35 @@
     setTimeout(tick, 500);
   }
   if(U && P) tick();
+
+  // Appui automatique sur le bouton de géolocalisation d'Imajnet : la vue part directement sur le point choisi.
+  if(T && !window.__pnLocate){
+    window.__pnLocate = 1;
+    var t1 = Date.now();
+    var GEO = /geoloc|locate\b|locate-|locatebtn|my-?pos|mylocation|my-location|gps|crosshair|center-?me|recenter|ma position|localiser|me localiser/i;
+    var desc = function(e){ return [e.id, e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className, e.getAttribute('title'), e.getAttribute('aria-label'), e.getAttribute('data-tooltip'), e.getAttribute('mattooltip')].join(' '); };
+    var findGeo = function(){
+      var all = document.querySelectorAll('button,a,[role=button],div,span,i,mat-icon,svg,img');
+      for(var i = 0; i < all.length; i++){
+        var e = all[i]; if(!vis(e)) continue;
+        var r = e.getBoundingClientRect(); if(r.width > 90 || r.height > 90) continue;
+        var s = desc(e) + ' ' + (e.tagName === 'MAT-ICON' || e.tagName === 'I' ? e.textContent : '') + ' ' + (e.getAttribute('src') || '');
+        if(GEO.test(s) || /my_location|gps_fixed|location_searching/.test(e.textContent || '')){
+          return e.closest('button,a,[role=button]') || e;
+        }
+      }
+      return null;
+    };
+    var locate = function(){
+      if(Date.now() - t1 > 45000) return;
+      if(document.querySelector('input[type=password]')){ setTimeout(locate, 1000); return; }
+      var b = findGeo();
+      if(!b){ setTimeout(locate, 700); return; }
+      setTimeout(function(){
+        ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function(t){ try { b.dispatchEvent(new MouseEvent(t, {bubbles:true})); } catch(e){} });
+        b.click();
+      }, 1200);
+    };
+    setTimeout(locate, 800);
+  }
 })
