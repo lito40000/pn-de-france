@@ -164,7 +164,16 @@
   // Boutons de volume (appli Android) : +1 avance d'une photo, -1 recule.
   // On touche les flèches rondes ↑ / ↓ en bas à gauche de la photo ; sinon flèches du clavier.
   // Flèche ↑ (dir > 0) ou ↓ (dir < 0) en bas à gauche de la photo.
+  // (mémorisée 3 s : chercher la flèche dans toute la page à chaque photo ralentissait le défilement)
+  var arrowCache = {};
   window.__pnArrow = function(dir){
+    var ck = arrowCache[dir > 0 ? 1 : -1];
+    if(ck && ck.e.isConnected && Date.now() - ck.t < 3000) return ck.e;
+    var e = findArrow(dir);
+    arrowCache[dir > 0 ? 1 : -1] = e ? {e:e, t:Date.now()} : null;
+    return e;
+  };
+  function findArrow(dir){
     var W = innerWidth, H = innerHeight, c = [];
     var all = document.querySelectorAll('button,a,[role=button],div,span');
     for(var i = 0; i < all.length; i++){
@@ -177,7 +186,7 @@
     }
     c.sort(function(a, b){ return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
     return c.length >= 2 ? (dir > 0 ? c[0] : c[1]) : null;
-  };
+  }
   // Envoie un appui (down / up) au plus profond élément sous le centre de la flèche, comme un vrai doigt.
   var fingerOn = null;
   var byPath = function(b, path){ var n = b; (path || []).forEach(function(i){ if(n && n.children[i]) n = n.children[i]; }); return n; };

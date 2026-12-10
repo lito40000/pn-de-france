@@ -66,6 +66,11 @@ public class ImajnetActivity extends Activity {
         s.setSupportMultipleWindows(false);   // les liens « nouvelle fenêtre » restent ici
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setGeolocationEnabled(true);
+        // Fluidité : rendu par la carte graphique, page prioritaire, images gardées en cache le plus possible.
+        w.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);
+        if (android.os.Build.VERSION.SDK_INT >= 26) w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        if (android.os.Build.VERSION.SDK_INT >= 23) s.setOffscreenPreRaster(true);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
         w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
