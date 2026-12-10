@@ -35,7 +35,8 @@ jobs:
           if [ $ok = 0 ]; then
             gh release download -R "$GITHUB_REPOSITORY" -p osm.tsv -O osm.tsv --clobber 2>/dev/null && echo "OSM: copie de la release précédente ($(wc -l < osm.tsv))" || { echo "OSM indisponible"; : > osm.tsv; }
           fi
-          python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv osm.tsv
+          curl -fsSL --retry 3 --max-time 300 -o statut.csv "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/lignes-par-statut/exports/csv?delimiter=%3B" && echo "Statuts: $(wc -l < statut.csv) lignes" || : > statut.csv
+          python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv osm.tsv statut.csv
 
       - name: Track PK data (SNCF Réseau voies)
         continue-on-error: true
@@ -43,7 +44,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           URL="https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/fichier-de-formes-des-voies-du-reseau-ferre-national/exports/geojson"
-          curl -fsSL --retry 3 --max-time 300 -o statut.csv "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/lignes-par-statut/exports/csv?delimiter=%3B" && echo "Statuts: $(wc -l < statut.csv) lignes" || : > statut.csv
           # Bornes kilométriques relevées sur le terrain (OpenStreetMap) : contrôle indépendant des PK calculés
           QM='[out:csv(::lat,::lon,"railway:position","railway:position:exact";false)][timeout:600];area["ISO3166-1"="FR"][admin_level=2]->.fr;node["railway"="milestone"](area.fr);out;'
           for srv in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter; do

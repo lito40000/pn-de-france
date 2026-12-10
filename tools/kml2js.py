@@ -21,7 +21,8 @@ import xml.etree.ElementTree as ET
 src, zone_path, dst = sys.argv[1], sys.argv[2], sys.argv[3]
 corr_path = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] != "-" else None
 sncf_path = sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] != "-" else None
-osm_path = sys.argv[6] if len(sys.argv) > 6 else None
+osm_path = sys.argv[6] if len(sys.argv) > 6 and sys.argv[6] != "-" else None
+statut_path = sys.argv[7] if len(sys.argv) > 7 else None
 K = "{http://www.opengis.net/kml/2.2}"
 
 orig = []
@@ -350,6 +351,44 @@ if osm_path:
         elif d1 >= 0.6:
             far += 1
     print(snapped, "PN recalés sur le croisement OSM (dont", snapped_map, "de ta carte) ;", far, "sans croisement OSM à moins de 600 m")
+
+# Lignes qui n'existent plus aujourd'hui (fichier SNCF « lignes par statut ») : on retire leurs PN.
+# Seules les portions « Exploitée » sont gardées ; une ligne absente du fichier est gardée par prudence.
+def closed_filter(kept, path):
+    import csv, os
+    if not path or not os.path.exists(path) or os.path.getsize(path) < 100:
+        print("Statuts des lignes : indisponibles, aucun PN retiré")
+        return kept
+    csv.field_size_limit(1 << 30)
+    rows = list(csv.DictReader(open(path, encoding="utf-8-sig"), delimiter=";"))
+    if not rows or not {"code_ligne", "statut", "pkd", "pkf"} <= set(rows[0]):
+        print("Statuts des lignes : colonnes inattendues", list(rows[0])[:8] if rows else [])
+        return kept
+    def pkm(v):
+        m = re.match(r"\s*(-?\d+)\+(\d+)", v or "")
+        return int(m.group(1)) * 1000 + int(m.group(2)) if m else None
+    listed, ok = set(), {}
+    for r in rows:
+        line = (r["code_ligne"] or "").strip().zfill(6)
+        listed.add(line)
+        st = (r["statut"] or "").strip()
+        if re.search(r"exploit", st, re.I) and not re.search(r"non ?exploit", st, re.I):
+            d, e = pkm(r["pkd"]), pkm(r["pkf"])
+            if d is not None and e is not None:
+                ok.setdefault(line, []).append((min(d, e) - 300, max(d, e) + 300))
+    out, gone = [], {}
+    for o in kept:
+        line = (o.get("line") or "").zfill(6)
+        pk = o.get("pk")
+        if not o.get("fixed") and o.get("line") and pk is not None and line in listed and not any(a <= pk * 1000 <= b for a, b in ok.get(line, [])):
+            gone[line] = gone.get(line, 0) + 1
+            continue
+        out.append(o)
+    print(f"Lignes fermées : {sum(gone.values())} PN retirés sur {len(gone)} lignes ; ex. 652000 :", gone.get("652000", 0))
+    return out
+
+
+kept = closed_filter(kept, statut_path)
 
 communes = sorted({o.get("com", "") for o in kept + zone} - {""})
 cidx = {c: i + 1 for i, c in enumerate(communes)}
