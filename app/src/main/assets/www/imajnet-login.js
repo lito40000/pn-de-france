@@ -187,7 +187,21 @@
         if(e.id === '__pnWait' || !vis(e)) continue;
         if(!best || r.height * r.width > best.a + 1) best = {e:e, a:r.height * r.width};
       }
-      return best && best.e;
+      if(best) return best.e;
+      // Sinon : la plus grande image / vidéo / zone de dessin de la moitié basse, puis son parent pleine largeur.
+      var m = null;
+      [].forEach.call(document.querySelectorAll('canvas,img,video'), function(e){
+        var r = e.getBoundingClientRect(); if(!vis(e) || r.top < H * 0.25 || r.width < W * 0.6) return;
+        if(!m || r.width * r.height > m.a) m = {e:e, a:r.width * r.height};
+      });
+      if(!m) return null;
+      var n = m.e;
+      while(n.parentElement && n.parentElement !== document.body){
+        var pr = n.parentElement.getBoundingClientRect();
+        if(pr.top < H * 0.25) break;
+        n = n.parentElement;
+      }
+      return n;
     };
     var big = false;
     var expand = function(){

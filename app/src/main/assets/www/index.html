@@ -99,9 +99,9 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .views a:active{transform:scale(.97)}
 .ijthumb{display:block;position:relative;height:112px;margin-top:8px;border-radius:14px;overflow:hidden;border:1px solid #7a4b9c;background:#1b2833;text-decoration:none;color:#fff}
 .ijthumb:active{transform:scale(.98)}
-#ijTiles{position:absolute;inset:0}#ijTiles img{position:absolute;width:256px;height:256px;max-width:none}
+#ijTiles{position:absolute;inset:0}#ijTiles{filter:brightness(1.12) contrast(1.06) saturate(1.1)}#ijTiles img{position:absolute;width:128px;height:128px;max-width:none}
 .ijthumb .pin{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#ff5a4e;border:3px solid #fff;box-shadow:0 0 0 6px #ff5a4e55}
-.ijthumb .lbl{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 8px;font-size:14px;background:linear-gradient(transparent,#000c)}
+.ijthumb .ijlbl{position:absolute;left:0;right:0;bottom:0;padding:16px 12px 8px;font-size:14px;color:#fff;text-shadow:0 1px 3px #000;background:linear-gradient(transparent,#000a)}
 .views a.full{grid-column:1/-1;border-color:#7a4b9c;background:#2a1f36}
 .coords{margin-top:10px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 .coords code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
@@ -327,7 +327,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>Autre GPS</a>
   </div>
   <div class="views"><a id="vSV" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M9.5 9h5l1 6h-2l-.5 6h-3l-.5-6h-2z"/></svg>Street View</a><a id="vMP" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>Mapillary</a><a id="vIJ" class="full" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3 5 21M16 3l3 18M6.5 8h11M6 13h12M5.3 18h13.4"/></svg>Imajnet</a></div>
-  <a id="vIJT" class="ijthumb" target="_blank" rel="noopener"><div id="ijTiles"></div><i class="pin"></i><span class="lbl"><b>Imajnet</b> · voir la voie à cet endroit ›</span></a>
+  <a id="vIJT" class="ijthumb" target="_blank" rel="noopener"><div id="ijTiles"></div><i class="pin"></i><span class="ijlbl"><b>Imajnet</b> · voir la voie à cet endroit ›</span></a>
   <p class="note" id="note"></p>
   <button class="moreBtn" id="moreBtn">Infos et notes ▾</button>
   <div id="more">
@@ -431,13 +431,13 @@ $('ijGo').addEventListener('click', openImajInApp);
 $('vIJT').addEventListener('click', openImajInApp);
 // Vignette (vue satellite centrée sur le point) qui ouvre Imajnet à cet endroit.
 function ijThumb(lat, lon){
-  const box = $('ijTiles'), w = box.offsetWidth || 340, h = box.offsetHeight || 112, z = 18, W = 256 * Math.pow(2, z);
+  const box = $('ijTiles'), w = box.offsetWidth || 340, h = box.offsetHeight || 112, z = 19, T = 128, W = T * Math.pow(2, z);
   const x = (lon + 180) / 360 * W, r = lat * Math.PI / 180, y = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * W;
   const x0 = x - w / 2, y0 = y - h / 2;
   let html = '';
-  for(let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + w) / 256); tx++)
-    for(let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + h) / 256); ty++)
-      html += '<img alt="" src="' + ESRI + 'World_Imagery/MapServer/tile/' + z + '/' + ty + '/' + tx + '" style="left:' + Math.round(tx * 256 - x0) + 'px;top:' + Math.round(ty * 256 - y0) + 'px">';
+  for(let tx = Math.floor(x0 / T); tx <= Math.floor((x0 + w) / T); tx++)
+    for(let ty = Math.floor(y0 / T); ty <= Math.floor((y0 + h) / T); ty++)
+      html += '<img alt="" src="' + ESRI + 'World_Imagery/MapServer/tile/' + z + '/' + ty + '/' + tx + '" style="left:' + Math.round(tx * T - x0) + 'px;top:' + Math.round(ty * T - y0) + 'px">';
   box.innerHTML = html;
 }
 document.getElementById('vIJ').addEventListener('click', e => {
