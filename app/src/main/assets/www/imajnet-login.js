@@ -113,22 +113,14 @@
     //  - « rafale » d'appuis très rapprochés (Imajnet saute les photos intermédiaires).
     holdT = setTimeout(function(){
       Q.held = true; Q.left = 0;
-      var mode = null; try { mode = localStorage.getItem('__pn_holdMode'); } catch(e){}
+      var mode = null; try { mode = localStorage.getItem('__pn_holdMode2'); } catch(e){}
       var L = window.__pnLearned();
-      if(L && window.__pnArrow(dir)){
-        // Geste appris sur ton doigt : on le reproduit ; s'il ne donne pas au moins ~70 % de ta vitesse, rafale à cette vitesse.
-        var c = counter(); native(L);
-        holdT = setTimeout(function(){
-          if(!Q.held) { c.stop(); return; }
-          var got = c.stop() / (HOLD.trial / 1000);
-          if(got < L.rate * 0.7){ stopNative(); rafale(Math.max(HOLD.fastMin, 1000 / (L.rate * 1.1))); }
-        }, HOLD.trial);
-        return;
-      }
+      // Mode retenu (le plus rapide mesuré) : utilisé tout de suite, en avant comme en arrière.
+      if(mode === 'native' && window.__pnArrow(dir)){ native(L); return; }
       if(mode === 'rafale' || !window.__pnArrow(dir)) { rafale(); return; }
       if(mode === 'native'){ native(); return; }
       // Premier appui long : on essaie les deux et on compare le nombre de PK passés.
-      var c1 = counter(); native();
+      var c1 = counter(); native(L);
       holdT = setTimeout(function(){
         if(!Q.held) { c1.stop(); return; }
         var nNative = c1.stop(); stopNative();
@@ -136,8 +128,8 @@
         setTimeout(function(){
           var nRafale = c2.stop();
           var best = nRafale > nNative * 1.15 ? 'rafale' : 'native';
-          if(nNative + nRafale > 2){ try { localStorage.setItem('__pn_holdMode', best); } catch(e){} }
-          if(best === 'native' && Q.held && Q.dir === dir){ clearTimeout(holdT); native(); }
+          if(nNative + nRafale > 2){ try { localStorage.setItem('__pn_holdMode2', best); } catch(e){} }
+          if(best === 'native' && Q.held && Q.dir === dir){ clearTimeout(holdT); native(L); }
         }, HOLD.trial);
       }, HOLD.trial);
     }, HOLD.longAfter);
@@ -159,7 +151,7 @@
         if(!Q.held || Q.dir !== dir) return;
         window.__pnStep(dir);
         var pk = pkText();
-        if(pk !== lastPk){ lastPk = pk; lastMove = Date.now(); d = Math.max(Math.min(floor, HOLD.fastMin * 2), d * HOLD.fastAccel); }
+        if(pk !== lastPk){ lastPk = pk; lastMove = Date.now(); d = Math.max(HOLD.fastMin, d * HOLD.fastAccel); }
         else if(Date.now() - lastMove > HOLD.stallMs){ d = Math.min(300, d * HOLD.stallSlow); lastMove = Date.now(); }
         holdT = setTimeout(fire, d);
       };
@@ -236,7 +228,7 @@
         var dur = (Date.now() - lrn.t0) / 1000;
         if(dur > 1 && lrn.n >= 3){
           var L = {rate:lrn.n / dur, down:lrn.down, up:lrn.up, path:lrn.path, at:Date.now()};
-          try { localStorage.setItem('__pn_holdLearn', JSON.stringify(L)); localStorage.removeItem('__pn_holdMode'); } catch(e){}
+          try { localStorage.setItem('__pn_holdLearn', JSON.stringify(L)); localStorage.removeItem('__pn_holdMode2'); } catch(e){}
           toast('Vitesse retenue : ' + L.rate.toFixed(1) + ' photos/s. Volume maintenu = pareil.');
         }
       }, 60);
