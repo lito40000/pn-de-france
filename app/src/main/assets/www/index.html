@@ -673,7 +673,7 @@ function drawPkMarks(){
           const key = line + ':' + vk + ':' + k; if(seen.has(key)) continue; seen.add(key);
           const km = k % 1000 === 0;
           L.marker([mla, mlo], {interactive:false, keyboard:false,
-            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb ' + vk + (km ? '' : ' h') + sz + '">' + (km ? (k / 1000) : pkFmt(k)) + '<i>' + vl + '</i></span>'})}).addTo(pkLayer);
+            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb ' + vk + (km ? '' : ' h') + sz + '">' + (km ? (k / 1000) : pkFmt(k)) + '</span>'})}).addTo(pkLayer);
           n++;
         }
       }
