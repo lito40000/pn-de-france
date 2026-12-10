@@ -612,9 +612,9 @@ function drawPkMarks(){
   if(!map) return;
   if(!pkLayer) pkLayer = L.layerGroup().addTo(map);
   pkLayer.clearLayers();
-  const z = map.getZoom(); if(!Object.keys(PKD).length) return;
-  // Toujours visibles : l'écart entre bornes s'adapte au zoom (100 m de très près, jusqu'à 50 km vu de loin).
-  const step = z >= 16 ? 100 : z >= 15 ? 500 : z >= 13 ? 1000 : z >= 12 ? 2000 : z >= 11 ? 5000 : z >= 10 ? 10000 : z >= 9 ? 20000 : 50000;
+  // Les bornes apparaissent en zoomant (un cran plus tôt qu'au début) : tous les 2 km, puis 1 km, 500 m et 100 m de très près.
+  const z = map.getZoom(); if(z < 12 || !Object.keys(PKD).length) return;
+  const step = z >= 16 ? 100 : z >= 15 ? 500 : z >= 13 ? 1000 : 2000;
   const b = map.getBounds().pad(0.1), seen = new Set(); let n = 0;
   for(const line in PKD){
     if(lineFilter && line !== lineFilter) continue;
@@ -629,7 +629,7 @@ function drawPkMarks(){
           const t = p2 === p1 ? 0 : (k - p1) / (p2 - p1);
           const km = k % 1000 === 0;
           L.marker([la + t * (lb - la), lo + t * (lob - lo)], {interactive:false, keyboard:false,
-            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb' + (km ? '' : ' h') + '">' + (km ? (k / 1000) + (z < 13 ? ' km' : '') : pkFmt(k)) + '</span>'})}).addTo(pkLayer);
+            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb' + (km ? '' : ' h') + '">' + (km ? (k / 1000) : pkFmt(k)) + '</span>'})}).addTo(pkLayer);
           n++;
         }
       }
