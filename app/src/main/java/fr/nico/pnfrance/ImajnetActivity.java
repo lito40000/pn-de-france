@@ -98,6 +98,9 @@ public class ImajnetActivity extends Activity {
                 cb.invoke(origin, ok, false);
             }
         });
+        w.setLongClickable(false);
+        w.setOnLongClickListener(v -> true);
+        w.setHapticFeedbackEnabled(false);
         sWeb = w;
         return w;
     }
@@ -218,6 +221,24 @@ public class ImajnetActivity extends Activity {
         if (web != null) web.evaluateJavascript("window.__pnHold?window.__pnHold(" + dir + "):(" + dir + "&&window.__pnStep&&window.__pnStep(" + dir + "))", null);
     }
 
+    // Doigt maintenu : un vrai doigt bouge toujours un tout petit peu. Sans ces micro-mouvements, Android
+    // peut prendre l'appui pour un « appui long » et l'annuler, ce qui arrête le défilement d'Imajnet.
+    private final android.os.Handler moveLoop = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean fingerDown = false;
+    private int wiggle = 0;
+    private final Runnable keepAlive = new Runnable() {
+        @Override public void run() {
+            if (!fingerDown || web == null) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            float d = (wiggle++ % 2 == 0) ? 0.6f : -0.6f;
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(touchDownAt, now, android.view.MotionEvent.ACTION_MOVE, touchX + d, touchY, 0);
+            e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            web.dispatchTouchEvent(e);
+            e.recycle();
+            moveLoop.postDelayed(this, 60);
+        }
+    };
+
     private void touch(int action) {
         long now = android.os.SystemClock.uptimeMillis();
         if (action == android.view.MotionEvent.ACTION_DOWN) touchDownAt = now;
@@ -225,6 +246,8 @@ public class ImajnetActivity extends Activity {
         e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
         web.dispatchTouchEvent(e);
         e.recycle();
+        if (action == android.view.MotionEvent.ACTION_DOWN) { fingerDown = true; moveLoop.removeCallbacks(keepAlive); moveLoop.postDelayed(keepAlive, 60); }
+        else if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) { fingerDown = false; moveLoop.removeCallbacks(keepAlive); }
     }
 
     // Double appui sur volume + ou − : avance (ou recule) en continu, comme un doigt laissé sur la flèche,
