@@ -174,7 +174,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 /* ---- intro animation ---- */
 #intro{position:fixed;inset:0;z-index:5000;background:#0f2236;transition:opacity .5s ease;cursor:pointer}
 #intro.out{opacity:0;pointer-events:none}
-#intro svg{width:100%;height:100%;display:block}
+#intro canvas{width:100%;height:100%;display:block}
 #intro .skip{position:absolute;right:16px;bottom:calc(18px + var(--safe-b));color:#ffffffb0;font-size:13px;letter-spacing:.3px}
 .i-train{transform:translateX(-1150px)}
 #intro.play .i-train{animation:iTrain 2.1s cubic-bezier(.45,.05,.55,.95) .85s both}
@@ -195,45 +195,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 </style>
 </head>
 <body>
-<div id="intro" role="img" aria-label="Animation : un train passe au passage à niveau">
-<svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
- <defs>
-  <linearGradient id="iSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2236"/><stop offset=".55" stop-color="#3b4f7a"/><stop offset=".85" stop-color="#e98a5a"/><stop offset="1" stop-color="#f7c37a"/></linearGradient>
-  <linearGradient id="iRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f46"/><stop offset="1" stop-color="#23262b"/></linearGradient>
-  <radialGradient id="iGlow"><stop offset="0" stop-color="#ff3b30" stop-opacity=".9"/><stop offset="1" stop-color="#ff3b30" stop-opacity="0"/></radialGradient>
- </defs>
- <rect width="400" height="800" fill="url(#iSky)"/>
- <circle cx="300" cy="300" r="34" fill="#ffd28a" opacity=".85"/>
- <path d="M0,380 C60,340 120,360 180,345 C250,330 320,360 400,340 V500 H0 Z" fill="#2b3550"/>
- <path d="M0,420 C80,395 150,410 230,398 C300,388 350,405 400,398 V500 H0 Z" fill="#1f2a3f"/>
- <rect y="480" width="400" height="320" fill="#1d2b22"/>
- <path d="M170,480 L230,480 L400,800 L0,800 Z" fill="url(#iRoad)"/>
- <path d="M199,520 v16 M198,570 v26 M196,640 v40 M194,730 v60" stroke="#e8e8e8" stroke-width="4" stroke-linecap="round" opacity=".7"/>
- <rect y="484" width="400" height="20" fill="#5d554c"/>
- <rect x="-10" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="6" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="22" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="38" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="54" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="70" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="86" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="102" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="118" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="134" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="150" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="166" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="182" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="198" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="214" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="230" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="246" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="262" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="278" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="294" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="310" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="326" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="342" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="358" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="374" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="390" y="486" width="7" height="14" fill="#4b3a2b"/><rect x="406" y="486" width="7" height="14" fill="#4b3a2b"/>
- <rect y="487" width="400" height="3" fill="#c9ccd1"/><rect y="497" width="400" height="3" fill="#c9ccd1"/>
- <g class="i-train"><path d="M50,398 h250 v70 h-300 v-18 c0,-30 20,-52 50,-52 z" fill="#f4f6f8"/><rect x="0" y="446" width="300" height="9" fill="#d93226"/><rect x="0" y="455" width="300" height="4" fill="#1e5aa8"/><rect x="28" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="72" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="116" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="160" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="204" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="248" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="136" y="408" width="28" height="56" rx="3" fill="none" stroke="#c9d1d9" stroke-width="2"/><g><rect x="24" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="36" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="64" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><g><rect x="224" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="236" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="264" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><rect x="300" y="420" width="8" height="40" fill="#555"/><rect x="308" y="398" width="300" height="70" fill="#f4f6f8"/><rect x="308" y="446" width="300" height="9" fill="#d93226"/><rect x="308" y="455" width="300" height="4" fill="#1e5aa8"/><rect x="336" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="380" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="424" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="468" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="512" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="556" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="444" y="408" width="28" height="56" rx="3" fill="none" stroke="#c9d1d9" stroke-width="2"/><g><rect x="332" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="344" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="372" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><g><rect x="532" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="544" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="572" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><rect x="608" y="420" width="8" height="40" fill="#555"/><path d="M616,398 h250 c30,0 50,22 50,52 v18 h-300 z" fill="#f4f6f8"/><rect x="616" y="446" width="300" height="9" fill="#d93226"/><rect x="616" y="455" width="300" height="4" fill="#1e5aa8"/><rect x="644" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="688" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="732" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="776" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><rect x="820" y="410" width="32" height="22" rx="4" fill="#1d2b3a"/><path d="M872,410 h8 c14,2 24,10 28,22 h-36 z" fill="#1d2b3a"/><circle cx="910" cy="458" r="3.5" fill="#fff6c2"/><rect x="752" y="408" width="28" height="56" rx="3" fill="none" stroke="#c9d1d9" stroke-width="2"/><g><rect x="640" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="652" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="680" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g><g><rect x="840" y="468" width="52" height="8" rx="3" fill="#2a2f35"/><circle class="i-wheel" cx="852" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/><circle class="i-wheel" cx="880" cy="478" r="7" fill="#3a4047" stroke="#8a929b" stroke-width="2" stroke-dasharray="4 3"/></g></g>
- <!-- sign post (foreground, right) -->
- <rect x="340" y="470" width="8" height="250" fill="#d7dbe0"/>
- <g transform="translate(344,470)">
-  <g transform="rotate(35)"><rect x="-44" y="-7" width="88" height="14" fill="#fff" stroke="#d93226" stroke-width="3"/></g>
-  <g transform="rotate(-35)"><rect x="-44" y="-7" width="88" height="14" fill="#fff" stroke="#d93226" stroke-width="3"/></g>
- </g>
- <rect x="318" y="520" width="52" height="24" rx="12" fill="#14171b"/>
- <g class="i-l1"><circle cx="331" cy="532" r="26" fill="url(#iGlow)"/><circle cx="331" cy="532" r="8" fill="#ff3b30"/></g>
- <g class="i-l2"><circle cx="357" cy="532" r="26" fill="url(#iGlow)"/><circle cx="357" cy="532" r="8" fill="#ff3b30"/></g>
- <!-- barrier -->
- <rect x="322" y="626" width="20" height="94" rx="4" fill="#cfd4da"/>
- <g class="i-arm">
-  <rect x="40" y="634" width="296" height="12" rx="6" fill="#fff"/>
-  <rect x="40" y="634" width="18" height="12" fill="#d93226"/><rect x="77" y="634" width="18" height="12" fill="#d93226"/><rect x="114" y="634" width="18" height="12" fill="#d93226"/><rect x="151" y="634" width="18" height="12" fill="#d93226"/><rect x="188" y="634" width="18" height="12" fill="#d93226"/><rect x="225" y="634" width="18" height="12" fill="#d93226"/><rect x="262" y="634" width="18" height="12" fill="#d93226"/><rect x="299" y="634" width="18" height="12" fill="#d93226"/>
-  <circle cx="332" cy="640" r="9" fill="#8a929b"/>
- </g>
- <g class="i-title" font-family="Inter,system-ui,sans-serif" text-anchor="middle">
-  <text x="200" y="168" font-size="40" font-weight="800" fill="#fff">PN de France</text>
-  <text x="200" y="200" font-size="15" font-weight="500" fill="#ffffffcc" letter-spacing="1">PASSAGES À NIVEAU</text>
- </g>
-</svg>
+<div id="intro" role="img" aria-label="Animation : le passage à niveau se ferme et un train passe">
+<canvas id="introC"></canvas>
 <div class="skip">Toucher pour passer</div>
 </div>
 <div id="map"></div>
@@ -1198,18 +1161,270 @@ window.closeSheetIfOpen = () => {
   for(const id of ['docs', 'linePick', 'menu', 'favs', 'near', 'offline']) if($(id).classList.contains('open')){ $(id).classList.remove('open'); return true; } if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
 
 
-/* intro */
+/* intro : animation dessinée (canvas) — le passage à niveau se ferme, un TER passe, les barrières se relèvent. */
 (function(){
   const el = document.getElementById('intro');
   let seen = false; try { seen = sessionStorage.getItem('intro') === '1'; sessionStorage.setItem('intro', '1'); } catch(e){}
   if(seen || /[?&]nointro/.test(location.search)){ el.remove(); return; }
-  const end = () => { if(!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 550); };
+  const cv = document.getElementById('introC'), g = cv.getContext('2d');
+  const DUR = 6.4;
+  let raf = 0, t0 = 0, audio = null, ended = false;
+  const end = () => {
+    if(ended || !el.isConnected) return; ended = true;
+    cancelAnimationFrame(raf);
+    try { if(audio && audio.state !== 'closed'){ const c = audio.close(); if(c && c.catch) c.catch(() => {}); } } catch(e){}
+    el.classList.add('out'); setTimeout(() => el.remove(), 550);
+  };
   el.addEventListener('click', end);
+
+  // ---- utilitaires ----
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+  const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  let W = 0, H = 0, S = 1, OX = 0, OY = 0;
+  const fit = () => {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight;
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    S = Math.max(W / 260, H / 520) * d; OX = W * d / 2 - 200 * S; OY = H * d * .56 - 485 * S;   // cadré serré sur le passage à niveau
+  };
+  // décor fixe (arbres, poteaux) tiré une fois pour toutes
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const trees = []; for(let i = 0; i < 26; i++) trees.push({x:-20 + i * 17 + rnd() * 10, h:18 + rnd() * 26, w:9 + rnd() * 8, d:rnd()});
+  const stars = []; for(let i = 0; i < 40; i++) stars.push({x:rnd() * 400, y:rnd() * 230, r:.4 + rnd() * .9, p:rnd() * 6});
+  const dust = []; for(let i = 0; i < 70; i++) dust.push({x:rnd(), y:rnd(), s:.5 + rnd() * 1.6, v:.4 + rnd()});
+
+  const TRACK = 486;           // haut du rail
+  const roundRect = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+  function sky(t){
+    const gr = g.createLinearGradient(0, 0, 0, 480);
+    gr.addColorStop(0, '#0a1628'); gr.addColorStop(.45, '#24375e'); gr.addColorStop(.78, '#c96d4f'); gr.addColorStop(1, '#f4bb76');
+    g.fillStyle = gr; g.fillRect(-50, -50, 500, 540);
+    for(const s of stars){ g.globalAlpha = .35 + .35 * Math.sin(t * 2 + s.p); g.fillStyle = '#fff'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    const sg = g.createRadialGradient(292, 438, 4, 292, 438, 120);
+    sg.addColorStop(0, 'rgba(255,220,150,.95)'); sg.addColorStop(.18, 'rgba(255,190,120,.55)'); sg.addColorStop(1, 'rgba(255,160,100,0)');
+    g.fillStyle = sg; g.fillRect(150, 300, 300, 200);
+    g.fillStyle = '#ffe2a8'; g.beginPath(); g.arc(292, 438, 22, 0, 7); g.fill();
+    // collines
+    g.fillStyle = '#3a3f63'; g.beginPath(); g.moveTo(-20, 440); g.bezierCurveTo(60, 395, 120, 420, 190, 405); g.bezierCurveTo(260, 390, 330, 425, 420, 400); g.lineTo(420, 480); g.lineTo(-20, 480); g.fill();
+    g.fillStyle = '#2a2f4b'; g.beginPath(); g.moveTo(-20, 455); g.bezierCurveTo(80, 430, 160, 450, 240, 438); g.bezierCurveTo(310, 428, 360, 446, 420, 436); g.lineTo(420, 480); g.lineTo(-20, 480); g.fill();
+    // arbres
+    for(const tr of trees){
+      g.fillStyle = tr.d > .5 ? '#1b2236' : '#151b2b';
+      g.beginPath(); g.ellipse(tr.x, 470 - tr.h * .55, tr.w, tr.h * .6, 0, 0, 7); g.fill();
+      g.fillRect(tr.x - 1, 470 - tr.h * .2, 2, tr.h * .25);
+    }
+  }
+
+  function catenary(){
+    g.strokeStyle = '#1a2133'; g.lineWidth = 2.2;
+    for(let x = -10; x < 420; x += 96){
+      g.beginPath(); g.moveTo(x, 482); g.lineTo(x, 372); g.stroke();
+      g.beginPath(); g.moveTo(x - 2, 380); g.lineTo(x + 30, 380); g.stroke();
+    }
+    g.lineWidth = 1; g.strokeStyle = 'rgba(20,26,40,.9)';
+    g.beginPath(); g.moveTo(-20, 384); for(let x = -10; x < 430; x += 96){ g.quadraticCurveTo(x + 48, 392, x + 96, 384); } g.stroke();
+    g.beginPath(); g.moveTo(-20, 397); g.lineTo(420, 397); g.stroke();
+  }
+
+  function ground(t, lightOn){
+    const gr = g.createLinearGradient(0, 470, 0, 800);
+    gr.addColorStop(0, '#24331f'); gr.addColorStop(1, '#0d140d');
+    g.fillStyle = gr; g.fillRect(-50, 470, 500, 380);
+    // ballast + traverses + rails
+    g.fillStyle = '#57514a'; g.fillRect(-50, 478, 500, 22);
+    g.fillStyle = '#6b6259'; g.fillRect(-50, 478, 500, 4);
+    g.fillStyle = '#3c2d22'; for(let x = -48; x < 450; x += 11) g.fillRect(x, 484, 6, 13);
+    g.fillStyle = '#9aa0a8'; g.fillRect(-50, TRACK, 500, 3); g.fillRect(-50, TRACK + 9, 500, 3);
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(-50, TRACK, 500, 1); g.fillRect(-50, TRACK + 9, 500, 1);
+    // route en perspective
+    const rg = g.createLinearGradient(0, 500, 0, 800); rg.addColorStop(0, '#3d4148'); rg.addColorStop(1, '#1d2025');
+    g.fillStyle = rg; g.beginPath(); g.moveTo(168, 500); g.lineTo(232, 500); g.lineTo(440, 820); g.lineTo(-40, 820); g.fill();
+    g.fillStyle = '#3d4148'; g.fillRect(168, 476, 64, 26);     // plateau du PN (sur la voie)
+    g.fillStyle = '#9aa0a8'; g.fillRect(168, TRACK, 64, 2); g.fillRect(168, TRACK + 9, 64, 2);
+    g.strokeStyle = 'rgba(235,235,235,.8)'; g.lineCap = 'round';
+    [[540, 552, 2.5], [585, 606, 4], [650, 690, 6], [740, 800, 8]].forEach(d => { g.lineWidth = d[2]; g.beginPath(); g.moveTo(200, d[0]); g.lineTo(200, d[1]); g.stroke(); });
+    g.lineWidth = 3; g.strokeStyle = '#e9e9e9';
+    g.beginPath(); g.moveTo(150, 520); g.lineTo(250, 520); g.stroke();                // ligne d'arrêt
+    // reflet rouge des feux sur la route
+    if(lightOn){
+      const rr = g.createRadialGradient(lightOn < 0 ? 280 : 304, 620, 10, 292, 620, 150);
+      rr.addColorStop(0, 'rgba(255,40,30,.28)'); rr.addColorStop(1, 'rgba(255,40,30,0)');
+      g.fillStyle = rr; g.fillRect(100, 500, 300, 300);
+    }
+  }
+
+  // ---- train (TER à 3 caisses, livrée générique) ----
+  function car(x, len, front, back, t){
+    const y = 404, h = 70;
+    g.save();
+    // caisse
+    g.beginPath();
+    if(back){ g.moveTo(x + 26, y); g.quadraticCurveTo(x, y + 4, x - 2, y + 40); g.lineTo(x - 2, y + h); }
+    else { g.moveTo(x, y); g.lineTo(x, y + h); }
+    if(front){ g.lineTo(x + len + 2, y + h); g.lineTo(x + len + 2, y + 40); g.quadraticCurveTo(x + len, y + 4, x + len - 26, y); }
+    else { g.lineTo(x + len, y + h); g.lineTo(x + len, y); }
+    g.closePath();
+    const bg = g.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, '#f7f9fb'); bg.addColorStop(.55, '#e3e8ee'); bg.addColorStop(1, '#b9c1cb');
+    g.fillStyle = bg; g.fill();
+    g.clip();
+    // bandeau vitré
+    const wg = g.createLinearGradient(0, y + 14, 0, y + 38); wg.addColorStop(0, '#1b2a3c'); wg.addColorStop(1, '#0c141d');
+    g.fillStyle = wg; g.fillRect(x - 5, y + 14, len + 10, 24);
+    g.fillStyle = 'rgba(255,200,140,.25)'; for(let k = 0; k < len; k += 46) g.fillRect(x + k + 8, y + 16, 30, 3);   // reflets du couchant
+    g.fillStyle = 'rgba(255,240,200,.55)'; for(let k = 14; k < len - 10; k += 46) g.fillRect(x + k, y + 18, 26, 17);  // fenêtres éclairées
+    g.fillStyle = '#0c141d'; for(let k = 14; k < len - 10; k += 46) g.fillRect(x + k + 26, y + 14, 3, 24);
+    // portes
+    g.strokeStyle = 'rgba(40,50,60,.55)'; g.lineWidth = 1.2;
+    [len * .28, len * .68].forEach(d => { roundRect(x + d, y + 12, 22, 52, 3); g.stroke(); g.fillStyle = 'rgba(20,30,45,.85)'; g.fillRect(x + d + 4, y + 16, 6, 20); g.fillRect(x + d + 12, y + 16, 6, 20); });
+    // bandes de couleur
+    g.fillStyle = '#1e5aa8'; g.fillRect(x - 5, y + 44, len + 10, 6);
+    g.fillStyle = '#d93226'; g.fillRect(x - 5, y + 50, len + 10, 3);
+    g.fillStyle = '#5b6470'; g.fillRect(x - 5, y + 60, len + 10, 12);
+    // cabine
+    if(front){ g.fillStyle = '#0c141d'; g.beginPath(); g.moveTo(x + len - 30, y + 8); g.quadraticCurveTo(x + len - 4, y + 12, x + len, y + 34); g.lineTo(x + len - 30, y + 34); g.fill(); }
+    if(back){ g.fillStyle = '#0c141d'; g.beginPath(); g.moveTo(x + 30, y + 8); g.quadraticCurveTo(x + 4, y + 12, x, y + 34); g.lineTo(x + 30, y + 34); g.fill(); }
+    g.restore();
+    // toit + équipements
+    g.fillStyle = '#9aa3ae'; g.fillRect(x + 30, y - 6, len - 60, 6);
+    g.fillStyle = '#7d8691'; g.fillRect(x + len * .4, y - 10, 40, 5);
+    // bogies + roues
+    [x + 34, x + len - 64].forEach(bx => {
+      g.fillStyle = '#23272d'; roundRect(bx - 4, y + h - 2, 38, 12, 3); g.fill();
+      [bx + 5, bx + 25].forEach(cx => {
+        g.fillStyle = '#15181c'; g.beginPath(); g.arc(cx, TRACK - 5, 7, 0, 7); g.fill();
+        g.strokeStyle = '#8a929b'; g.lineWidth = 1.4; g.beginPath(); const a = t * 40;
+        for(let s = 0; s < 3; s++){ const an = a + s * 2.09; g.moveTo(cx, TRACK - 5); g.lineTo(cx + Math.cos(an) * 6, TRACK - 5 + Math.sin(an) * 6); }
+        g.stroke();
+      });
+    });
+    // phares / feux arrière
+    if(front){
+      g.fillStyle = '#fffbe6'; g.beginPath(); g.arc(x + len - 6, y + 56, 3.2, 0, 7); g.fill();
+      const hg = g.createRadialGradient(x + len, y + 56, 2, x + len, y + 56, 160);
+      hg.addColorStop(0, 'rgba(255,250,220,.75)'); hg.addColorStop(1, 'rgba(255,250,220,0)');
+      g.fillStyle = hg; g.beginPath(); g.moveTo(x + len, y + 50); g.lineTo(x + len + 240, y + 10); g.lineTo(x + len + 240, y + 110); g.closePath(); g.fill();
+    }
+    if(back){ g.fillStyle = '#ff2a1f'; g.beginPath(); g.arc(x + 5, y + 56, 2.6, 0, 7); g.fill(); }
+  }
+  function pantograph(x){
+    g.strokeStyle = '#2b3038'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(x, 398); g.lineTo(x + 14, 386); g.lineTo(x + 4, 384); g.moveTo(x + 14, 386); g.lineTo(x + 30, 398); g.stroke();
+    g.beginPath(); g.moveTo(x - 4, 384); g.lineTo(x + 18, 384); g.stroke();
+  }
+  function train(t){
+    const p = seg(t, 1.55, 4.15);
+    if(p <= 0 || p >= 1) return;
+    const L = 270, gap = 6, total = 3 * L + 2 * gap;
+    const head = -80 + p * (400 + total + 160);
+    const x0 = head - total;
+    for(let i = 0; i < 3; i++){
+      const cx = x0 + i * (L + gap);
+      if(cx > 420 || cx + L < -20) continue;
+      car(cx, L, i === 2, i === 0, t);
+      if(i === 1) pantograph(cx + L * .5);
+      if(i < 2){ g.fillStyle = '#2b3038'; g.fillRect(cx + L, 418, gap, 46); }
+    }
+    // traînées de vitesse
+    g.globalAlpha = .18; g.fillStyle = '#ffffff';
+    for(let k = 0; k < 6; k++){ const yy = 410 + k * 11, xx = ((t * 900 + k * 137) % 520) - 60; g.fillRect(xx, yy, 70, 1.2); }
+    g.globalAlpha = 1;
+  }
+
+  // ---- équipements du PN ----
+  function lightsBox(x, y, phase, on){
+    g.fillStyle = '#e8ebee'; g.fillRect(x - 2, y - 4, 4, 240);
+    // croix de Saint-André
+    g.save(); g.translate(x, y - 30);
+    [35, -35].forEach(a => { g.save(); g.rotate(a * Math.PI / 180); g.fillStyle = '#fff'; g.fillRect(-36, -5, 72, 10); g.strokeStyle = '#d93226'; g.lineWidth = 2.5; g.strokeRect(-36, -5, 72, 10); g.restore(); });
+    g.restore();
+    // feux
+    g.fillStyle = '#121418'; roundRect(x - 24, y, 48, 22, 11); g.fill();
+    [[-12, phase], [12, !phase]].forEach(l => {
+      const lit = on && l[1];
+      if(lit){ const gl = g.createRadialGradient(x + l[0], y + 11, 2, x + l[0], y + 11, 34); gl.addColorStop(0, 'rgba(255,60,40,.95)'); gl.addColorStop(1, 'rgba(255,60,40,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x + l[0], y + 11, 34, 0, 7); g.fill(); }
+      g.fillStyle = lit ? '#ff3b2a' : '#4a1612'; g.beginPath(); g.arc(x + l[0], y + 11, 7, 0, 7); g.fill();
+    });
+    // panneau « passage à niveau muni de barrières »
+    const sy = y + 46;
+    g.fillStyle = '#fff'; g.strokeStyle = '#d93226'; g.lineWidth = 4; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x, sy); g.lineTo(x + 22, sy + 38); g.lineTo(x - 22, sy + 38); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#111'; for(let k = 0; k < 5; k++){ g.fillRect(x - 11 + k * 5, sy + 20, 2.6, 12); g.beginPath(); g.moveTo(x - 12.2 + k * 5, sy + 21); g.lineTo(x - 9.7 + k * 5, sy + 17); g.lineTo(x - 7.2 + k * 5, sy + 21); g.fill(); }
+    g.fillRect(x - 13, sy + 23, 26, 1.6); g.fillRect(x - 13, sy + 29, 26, 1.6);
+  }
+  function barrier(px, py, len, angle, dir){
+    g.fillStyle = '#cfd4da'; roundRect(px - 7, py - 6, 14, 60, 3); g.fill();
+    g.fillStyle = '#9097a0'; g.fillRect(px - 9, py + 48, 18, 8);
+    g.save(); g.translate(px, py); g.rotate(dir * angle);
+    g.fillStyle = '#fff'; roundRect(dir > 0 ? 0 : -len, -4, len, 8, 4); g.fill();
+    g.fillStyle = '#d93226'; for(let k = 0; k < len; k += 24) g.fillRect(dir > 0 ? k + 8 : -k - 20, -4, 12, 8);
+    g.fillStyle = '#ff3b2a'; g.beginPath(); g.arc(dir > 0 ? len - 6 : -len + 6, 0, 2.4, 0, 7); g.fill();
+    g.restore();
+    g.fillStyle = '#7b828b'; g.beginPath(); g.arc(px, py, 6, 0, 7); g.fill();
+  }
+
+  // ---- son : sonnerie du PN + passage du train (si le téléphone l'autorise) ----
+  function sound(){
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
+      audio = new AC(); if(audio.state === 'suspended'){ const r = audio.resume(); if(r && r.catch) r.catch(() => {}); }
+      const now = audio.currentTime, out = audio.createGain(); out.gain.value = .25; out.connect(audio.destination);
+      for(let k = 0; k < 18; k++){            // ding… ding… (2,4 coups / s pendant 1,3 → 4,6 s)
+        const tt = now + .15 + k * .42; if(tt > now + 4.6) break;
+        [1180, 2360].forEach((f, j) => { const o = audio.createOscillator(), e = audio.createGain(); o.type = 'sine'; o.frequency.value = f; e.gain.setValueAtTime(j ? .25 : .6, tt); e.gain.exponentialRampToValueAtTime(.001, tt + .35); o.connect(e); e.connect(out); o.start(tt); o.stop(tt + .4); });
+      }
+      const n = audio.createBuffer(1, audio.sampleRate * 3, audio.sampleRate), d = n.getChannelData(0);
+      for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (.6 + .4 * Math.sin(i / audio.sampleRate * 2 * Math.PI * 9));   // roulement + cadence des bogies
+      const src = audio.createBufferSource(); src.buffer = n;
+      const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600;
+      const e = audio.createGain(); e.gain.setValueAtTime(.0001, now + 1.5); e.gain.exponentialRampToValueAtTime(.9, now + 2.6); e.gain.exponentialRampToValueAtTime(.0001, now + 4.3);
+      src.connect(lp); lp.connect(e); e.connect(out); src.start(now + 1.5); src.stop(now + 4.4);
+    } catch(e){}
+  }
+
+  function frame(ts){
+    if(!t0) t0 = ts;
+    const t = (ts - t0) / 1000;
+    if(t > DUR){ end(); return; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0a1628'; g.fillRect(0, 0, cv.width, cv.height);
+    // tremblement léger quand le train passe
+    const pass = seg(t, 1.9, 3.9), shake = Math.sin(pass * Math.PI) * 1.4;
+    g.setTransform(S, 0, 0, S, OX + (Math.random() - .5) * shake * S, OY + (Math.random() - .5) * shake * S);
+    const lightsOn = t > .2 && t < 4.9, phase = Math.floor(t * 2.4) % 2 === 0;
+    sky(t); catenary();
+    ground(t, lightsOn ? (phase ? -1 : 1) : 0);
+    // barrière du fond (de l'autre côté de la voie), puis train, puis barrière et feux de devant
+    const down = ease(seg(t, .5, 1.5)) * (1 - ease(seg(t, 4.3, 5.3)));
+    const ang = (-80 + 80 * down) * Math.PI / 180;
+    barrier(232, 468, 56, -ang, -1);
+    train(t);
+    // poussière soulevée
+    if(pass > 0 && pass < 1){ g.fillStyle = 'rgba(200,180,150,.35)'; for(const p of dust){ const xx = (p.x * 420 + t * 260 * p.v) % 440 - 20, yy = 470 + p.y * 28; g.globalAlpha = .35 * Math.sin(pass * Math.PI); g.beginPath(); g.arc(xx, yy, p.s, 0, 7); g.fill(); } g.globalAlpha = 1; }
+    barrier(150, 528, 118, ang, 1);
+    lightsBox(292, 530, phase, lightsOn);
+    // lueur du phare qui arrive par la gauche
+    const pre = seg(t, .9, 1.7) * (1 - seg(t, 1.7, 2.0));
+    if(pre > 0){ const hg = g.createRadialGradient(0, 455, 2, 0, 455, 140); hg.addColorStop(0, 'rgba(255,250,220,' + (.7 * pre) + ')'); hg.addColorStop(1, 'rgba(255,250,220,0)'); g.fillStyle = hg; g.fillRect(-20, 330, 200, 250); }
+    // titre
+    const ti = ease(seg(t, 4.3, 5.2));
+    if(ti > 0){
+      g.globalAlpha = ti; g.textAlign = 'center'; g.fillStyle = '#fff';
+      g.font = '800 34px Inter,system-ui,sans-serif'; g.fillText('PN de France', 200, 290 + (1 - ti) * 10);
+      g.font = '500 12px Inter,system-ui,sans-serif'; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText('P A S S A G E S   À   N I V E A U', 200, 316 + (1 - ti) * 10);
+      g.globalAlpha = 1;
+    }
+    raf = requestAnimationFrame(frame);
+  }
   let started = false;
-  // the scene starts once the map is built, so the heavy loading does not make it stutter
+  // l'animation démarre une fois la carte construite, pour ne pas saccader pendant le chargement
   window.startIntro = () => {
     if(started || !el.isConnected) return; started = true;
-    requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('play'); setTimeout(end, 4300); }));
+    fit(); addEventListener('resize', fit);
+    sound();
+    raf = requestAnimationFrame(frame);
   };
   setTimeout(window.startIntro, 2500);
 })();
