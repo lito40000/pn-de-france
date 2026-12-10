@@ -197,17 +197,53 @@ public class ImajnetActivity extends Activity {
     // jusqu'au prochain appui sur le volume.
     private int cruise = 0, lastDir = 0;
     private long lastPress = 0;
-    private boolean swallowUp = false;
+
+    private final android.os.Handler fastLoop = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int fastMs = 0;
+    private final Runnable fastTap = new Runnable() {
+        @Override public void run() {
+            if (cruise == 0 || fastMs <= 0) return;
+            touch(android.view.MotionEvent.ACTION_DOWN);
+            touch(android.view.MotionEvent.ACTION_UP);
+            fastLoop.postDelayed(this, fastMs);
+        }
+    };
 
     private void startCruise(int dir) {
         volumeUp();
         cruise = dir;
-        volumeDown(dir);
-        if (web != null) web.evaluateJavascript("window.__pnCruise&&window.__pnCruise(" + dir + ")", null);
+        if (web == null) return;
+        // La page dit comment aller vite : "taps:40" = vrais touchers rapides toutes les 40 ms ; "hold" = doigt posé.
+        web.evaluateJavascript("(function(){window.__pnCruise&&window.__pnCruise(" + dir + ");var m=(window.__pnFastMode&&window.__pnFastMode())||'taps:40';var xy=(window.__pnArrowXY&&window.__pnArrowXY(" + dir + ",1))||'';return m+'|'+xy})()", v -> {
+            if (cruise != dir) return;
+            String r = v == null ? "" : v.replace("\"", "");
+            String[] parts = r.split("\\|", -1);
+            String mode = parts.length > 0 ? parts[0] : "taps:40";
+            String[] p = parts.length > 1 ? parts[1].split(",") : new String[0];
+            if (p.length == 4) {
+                try {
+                    float cw = Float.parseFloat(p[2]), ch = Float.parseFloat(p[3]);
+                    touchX = Float.parseFloat(p[0]) * web.getWidth() / cw;
+                    touchY = Float.parseFloat(p[1]) * web.getHeight() / ch;
+                    if (mode.startsWith("taps:")) {
+                        try { fastMs = Math.max(15, Integer.parseInt(mode.substring(5).trim())); } catch (NumberFormatException e) { fastMs = 40; }
+                        fastLoop.post(fastTap);
+                    } else {
+                        touch(android.view.MotionEvent.ACTION_DOWN);
+                        touching = true;
+                    }
+                    return;
+                } catch (Exception ignored) {}
+            }
+            jsHold = true;
+            hold(dir);
+        });
     }
 
     private void stopCruise() {
         cruise = 0;
+        fastMs = 0;
+        fastLoop.removeCallbacks(fastTap);
         volumeUp();
         if (web != null) web.evaluateJavascript("window.__pnCruise&&window.__pnCruise(0)", null);
     }
@@ -264,16 +300,9 @@ public class ImajnetActivity extends Activity {
             int dir = code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
             if (ev.getRepeatCount() > 0) return true;
             long now = android.os.SystemClock.uptimeMillis();
-            if (cruise != 0) {                         // avance rapide en cours : un appui l'arrête
-                stopCruise();
-                swallowUp = true;
-                lastPress = 0;
-                return true;
-            }
-            if (now - lastPress < 400 && lastDir == dir) {   // double appui : avance rapide continue
+            if (now - lastPress < 450 && lastDir == dir) {   // double appui, le 2e maintenu : avance rapide tant qu'on tient
                 lastPress = 0;
                 startCruise(dir);
-                swallowUp = true;
                 return true;
             }
             lastPress = now; lastDir = dir;
@@ -287,7 +316,7 @@ public class ImajnetActivity extends Activity {
     @Override
     public boolean onKeyUp(int code, android.view.KeyEvent ev) {
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
-            if (swallowUp) { swallowUp = false; return true; }   // relâchement du double appui : on continue d'avancer
+            if (cruise != 0) { stopCruise(); return true; }      // on lâche : fin de l'avance rapide
             volumeUp();
             return true;
         }
