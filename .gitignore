@@ -13,3 +13,5 @@ ios/*.xcodeproj/
 ios/Payload/
 *.ipa
 app/src/main/assets/www/pk.js
+app/src/main/assets/www/pk/
+pk-tiles.zip

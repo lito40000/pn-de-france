@@ -26,10 +26,16 @@ if "--anchors" in args:
 if "--anchors-csv" in args:
     i = args.index("--anchors-csv"); ANCH_CSV = args[i + 1]; del args[i:i + 2]
 OSM = None
+TILES = None
+if "--tiles" in args:
+    i = args.index("--tiles"); TILES = args[i + 1]; del args[i:i + 2]
 if "--osm" in args:
     i = args.index("--osm"); OSM = args[i + 1]; del args[i:i + 2]
 src, dst = args[0], args[1]
 BOX = [float(x) for x in args[2:6]] if len(args) >= 6 else [42.3, -2.2, 45.3, 2.2]
+SW_BOX = list(BOX)
+if TILES:
+    BOX = [-90, -180, 90, 180]   # France entière, découpée en carreaux
 
 with open(src, encoding="utf-8") as f:
     data = json.load(f)
@@ -292,9 +298,39 @@ if ANCH or ANCH_CSV:
     except Exception as e:
         print("PK : recalage impossible :", e)
 
+# pk.js : le Sud-Ouest d'un bloc (anciennes versions de l'appli)
+def in_sw(sg):
+    a = sg["p"]
+    return any(SW_BOX[0] <= a[i] / 1e5 <= SW_BOX[2] and SW_BOX[1] <= a[i + 1] / 1e5 <= SW_BOX[3] for i in range(0, len(a), 3))
+sw_lines = {l for l, sgs in out.items() if any(in_sw(sg) for sg in sgs)} if TILES else set(out)
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Tracé des voies avec PK (SNCF Réseau, fichier de formes des voies) : lat*1e5, lon*1e5, PK en m.\n")
-    f.write("window.PK = " + json.dumps(out, separators=(",", ":")) + ";\n")
+    f.write("window.PK = " + json.dumps({l: out[l] for l in sw_lines}, separators=(",", ":")) + ";\n")
+
+# Carreaux de 0,5° pour toute la France : l'appli ne charge que ceux de la zone affichée.
+if TILES:
+    import os
+    os.makedirs(TILES, exist_ok=True)
+    cells, index = {}, {}
+    sid = 0
+    for line, sgs in out.items():
+        for sg in sgs:
+            sid += 1
+            a = sg["p"]
+            keys = sorted({f"{math.floor(a[i] / 1e5 * 2)}_{math.floor(a[i + 1] / 1e5 * 2)}" for i in range(0, len(a), 3)})
+            pks = a[2::3]
+            for k in keys:
+                cells.setdefault(k, {}).setdefault(line, []).append({"v": sg["v"], "p": a, "i": sid})
+                ix = index.setdefault(line, {})
+                lo_, hi_ = ix.get(k, (10 ** 9, -10 ** 9))
+                ix[k] = (min(lo_, min(pks)), max(hi_, max(pks)))
+    for k, data in cells.items():
+        with open(os.path.join(TILES, k + ".js"), "w", encoding="utf-8") as f:
+            f.write("window.PKT&&PKT(" + json.dumps(k) + "," + json.dumps(data, separators=(",", ":")) + ");\n")
+    with open(os.path.join(TILES, "index.js"), "w", encoding="utf-8") as f:
+        f.write("window.PK_INDEX=" + json.dumps({"cell": 0.5, "lines": {l: [[k, v[0], v[1]] for k, v in ix.items()] for l, ix in index.items()}}, separators=(",", ":")) + ";\n")
+    tot = sum(os.path.getsize(os.path.join(TILES, f)) for f in os.listdir(TILES))
+    print(f"PK : France entière : {len(out)} lignes, {len(cells)} carreaux, {tot / 1e6:.1f} Mo -> {TILES}")
 print(f"PK : {len(out)} lignes, {sum(len(v) for v in out.values())} tronçons, {n_pts} points -> {dst}")
 if "650000" in out:
     pks = [x for s in out["650000"] for x in s["p"][2::3]]
