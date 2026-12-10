@@ -13,6 +13,8 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .top{display:flex;align-items:center;gap:10px}
 .back{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;font-size:22px;flex:none}
 h1{font-size:20px;line-height:1.15;margin:0;flex:1}h1 small{display:block;font-size:13px;color:var(--muted);font-weight:500}
+.add.imp{background:var(--card);border:1px solid var(--border);font-size:18px;padding:0 12px}
+textarea{width:100%;min-height:190px;background:#0f1720;border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--ink);font:14px/1.4 ui-monospace,monospace}
 .add{flex:none;height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--accent);color:#fff;font:700 15px inherit;font-family:inherit;cursor:pointer}
 .search{margin-top:10px;position:relative}
 .search input{width:100%;height:46px;border-radius:12px;border:1px solid var(--border);background:#0f1720;color:var(--ink);font:inherit;padding:0 14px 0 40px}
@@ -45,7 +47,7 @@ input{width:100%;background:#0f1720;border:1px solid var(--border);border-radius
 <header>
   <div class="top"><a class="back" href="index.html" aria-label="Retour à la carte">‹</a>
     <h1>Annuaire téléphonique<small id="sub">CAT Puyoo</small></h1>
-    <button class="add" id="add">+ Ajouter</button></div>
+    <button class="add imp" id="imp" aria-label="Importer une liste">⇩</button><button class="add" id="add">+ Ajouter</button></div>
   <div class="search">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Rechercher un nom, une fonction, un numéro…" autocomplete="off">
@@ -56,11 +58,17 @@ input{width:100%;background:#0f1720;border:1px solid var(--border);border-radius
   <h2 id="fTitle">Contact</h2>
   <label>Nom<input id="fN" autocomplete="off" placeholder="NOM Prénom"></label>
   <label>Fonction / service<input id="fR" autocomplete="off" placeholder="Ex. Chef d'équipe, Régulateur, Astreinte…"></label>
-  <div class="row"><label>Téléphone<input id="fT" type="tel" placeholder="06 12 34 56 78"></label><label>2ᵉ téléphone<input id="fT2" type="tel" placeholder="05 …"></label></div>
+  <div class="row"><label>Téléphone (pro)<input id="fT" type="tel" placeholder="06 12 34 56 78"></label><label>2ᵉ téléphone (perso)<input id="fT2" type="tel" placeholder="06 …"></label></div>
   <label>E-mail<input id="fM" type="email" placeholder="prenom.nom@reseau.sncf.fr"></label>
   <p class="note">Enregistré uniquement sur ce téléphone.</p>
   <div class="row"><button class="btn" id="fCancel">Annuler</button><button class="btn pri" id="fSave">Enregistrer</button></div>
   <button class="btn del" id="fDel" style="width:100%;margin-top:10px">Supprimer ce contact</button>
+</div></div>
+<div class="sheet" id="impForm" hidden><div class="in">
+  <h2>Importer une liste</h2>
+  <p class="note">Colle la liste : un nom, puis ses numéros (« perso » / « pro » facultatifs), sur une ou plusieurs lignes. Les contacts existants sont complétés, les autres ajoutés. Tout reste <b>uniquement sur ce téléphone</b>.</p>
+  <textarea id="impT" placeholder="Dupont pro 06 12 34 56 78&#10;Perso 06 98 76 54 32&#10;&#10;Martin 06 11 22 33 44"></textarea>
+  <div class="row" style="margin-top:12px"><button class="btn" id="impCancel">Annuler</button><button class="btn pri" id="impGo">Importer</button></div>
 </div></div>
 <div id="toast" hidden></div>
 <script src="agents.js" onerror="window.PN_AGENTS=window.PN_AGENTS||[]"></script>
@@ -149,8 +157,40 @@ $('#fDel').onclick = () => {
 };
 $('#main').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if(b) openForm(C.find(c => c.id === b.dataset.e)); });
 $('#q').addEventListener('input', render);
+
+// Import: "Nom [perso|pro] numéro" lines; lines without a name belong to the previous name. t = pro, t2 = perso.
+function parseList(txt){
+  const out = []; let cur = null;
+  for(const raw of txt.split(/\n/)){
+    const line = raw.trim(); if(!line) continue;
+    const nums = []; const re = /(perso|pro|portable|fixe|bureau)?\s*:?\s*(\+?[\d][\d .\-]{7,}\d)/gi; let m;
+    while((m = re.exec(line))){ let d = m[2].replace(/[^\d+]/g, ''); if(/^\+0/.test(d)) d = d.slice(1); if(/^\+33/.test(d)) d = '0' + d.slice(3); nums.push({k:(m[1] || '').toLowerCase(), d}); }
+    const name = line.replace(re, ' ').replace(/\b(perso|pro|portable|fixe|bureau)\b/gi, ' ').replace(/[:,;\-–]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if(name && /[a-zà-ÿ]/i.test(name)){ cur = {n:name, pro:[], perso:[], any:[]}; out.push(cur); }
+    if(!cur) continue;
+    nums.forEach(x => (x.k === 'perso' ? cur.perso : x.k ? cur.pro : cur.any).push(x.d));
+  }
+  return out.map(c => { const all = [...c.pro, ...c.any, ...c.perso]; const t = c.pro[0] || c.any[0] || c.perso[0] || '';
+    return {n:c.n, t, t2:all.find(x => x !== t) || ''}; });
+}
+$('#imp').onclick = () => { $('#impT').value = ''; $('#impForm').hidden = false; setTimeout(() => $('#impT').focus(), 50); };
+$('#impCancel').onclick = () => { $('#impForm').hidden = true; };
+$('#impForm').addEventListener('click', e => { if(e.target.id === 'impForm') $('#impForm').hidden = true; });
+$('#impGo').onclick = () => {
+  const L = parseList($('#impT').value);
+  if(!L.length){ toast('Aucun nom trouvé dans le texte.'); return; }
+  let upd = 0, add = 0;
+  L.forEach(x => {
+    const k = norm(x.n), w = k.split(' ')[0];
+    const c = C.find(c => norm(c.n) === k) || C.find(c => norm(c.n).split(/[\s-]+/)[0] === w);
+    if(c){ if(x.t) c.t = x.t; if(x.t2) c.t2 = x.t2; upd++; }
+    else { C.push({id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n:x.n.toUpperCase(), r:'', t:x.t, t2:x.t2, m:''}); add++; }
+  });
+  save(); render(); $('#impForm').hidden = true;
+  toast(upd + ' contact' + (upd > 1 ? 's' : '') + ' complété' + (upd > 1 ? 's' : '') + (add ? ', ' + add + ' ajouté' + (add > 1 ? 's' : '') : '') + '.');
+};
 // Android back button
-window.closeSheetIfOpen = () => { if(!$('#form').hidden){ closeForm(); return true; } location.href = 'index.html'; return true; };
+window.closeSheetIfOpen = () => { if(!$('#impForm').hidden){ $('#impForm').hidden = true; return true; } if(!$('#form').hidden){ closeForm(); return true; } location.href = 'index.html'; return true; };
 render();
 })();
 </script>
