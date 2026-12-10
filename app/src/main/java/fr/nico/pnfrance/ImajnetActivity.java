@@ -42,6 +42,8 @@ public class ImajnetActivity extends Activity {
     private static String sUser = "", sPass = "";
     private static double sLat = Double.NaN, sLon = Double.NaN;
     private static boolean sPendingRelocate = false;
+    // Photos suivantes téléchargées en avance (voir ImajPrefetch).
+    static final ImajPrefetch sPre = new ImajPrefetch();
     static final String HOME = "https://www.imajnet.net/fr/";
 
     /** Crée (une seule fois) la page Imajnet, avec la connexion automatique branchée. */
@@ -78,6 +80,11 @@ public class ImajnetActivity extends Activity {
                 if ("http".equals(sch) || "https".equals(sch)) return false;
                 try { app.startActivity(new Intent(Intent.ACTION_VIEW, req.getUrl()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
                 return true;
+            }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                return sPre.intercept(req);
             }
 
             @Override
@@ -165,6 +172,9 @@ public class ImajnetActivity extends Activity {
         bar.addView(back, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         bar.addView(title);
         root.addView(bar);
+        // « ⚡ n » : nombre de photos servies instantanément grâce au préchargement
+        sPre.onHit = () -> title.post(() -> title.setText("Imajnet  ⚡" + sPre.hits));
+        if (sPre.hits > 0) title.setText("Imajnet  ⚡" + sPre.hits);
 
         boolean reuse = sWeb != null;
         web = ensureWeb(this);
@@ -398,6 +408,7 @@ public class ImajnetActivity extends Activity {
     @Override
     protected void onDestroy() {
         // On garde la page Imajnet pour la prochaine ouverture : on la détache seulement de cet écran.
+        sPre.onHit = null;
         if (web != null && web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
         if (sCtx != null && sWeb == web) sCtx.setBaseContext(getApplicationContext());
         super.onDestroy();
