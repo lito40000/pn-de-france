@@ -103,6 +103,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .ijthumb .pin{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#ff5a4e;border:3px solid #fff;box-shadow:0 0 0 6px #ff5a4e55}
 .ijthumb .ijlbl{position:absolute;left:0;right:0;bottom:0;padding:16px 12px 8px;font-size:14px;color:#fff;text-shadow:0 1px 3px #000;background:linear-gradient(transparent,#000a)}
 .pkb{font:700 11px/1 Inter,system-ui,sans-serif;color:#1b1b1b;background:#ffe08a;border:1.5px solid #8a6a00;border-radius:6px;padding:2px 4px;white-space:nowrap;transform:translate(-50%,-50%);display:inline-block}.pkb.h{background:#fff7d6;font-weight:600;font-size:10px;border-width:1px}
+.pkm{overflow:visible}.pkr{position:absolute;left:0;top:0;height:0;display:flex;align-items:center;white-space:nowrap;transform-origin:0 0;pointer-events:none}
+.pkr .pkb{transform:none;margin-left:2px}.pkt{flex:none;display:block;width:12px;height:2.5px;margin-left:-6px;background:#5a4500;border-radius:1px;box-shadow:0 0 0 1px #fff}.pkt.h{width:8px;height:2px;margin-left:-4px}
 .pkb.s{font-size:9px;padding:1px 3px;border-width:1px}.pkb.xs{font-size:8px;padding:0 2px;border-width:1px}
 .views a.full{grid-column:1/-1;border-color:#7a4b9c;background:#2a1f36}
 .coords{margin-top:10px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
@@ -670,8 +672,14 @@ function drawPkMarks(){
           if(!b.contains([mla, mlo])) continue;   // borne hors de l'écran
           const key = line + ':' + k; if(seen.has(key)) continue; seen.add(key);   // une seule borne par PK
           const km = k % 1000 === 0;
+          // Étiquette perpendiculaire à la voie : un trait coupe la voie pile au PK, le texte part de ce trait.
+          const dxv = (lob - lo) * Math.cos(mla * Math.PI / 180), dyv = -(lb - la);
+          let ang = Math.atan2(dyv, dxv) * 180 / Math.PI + 90;
+          while(ang > 90) ang -= 180;
+          while(ang <= -90) ang += 180;                      // texte toujours lisible (jamais à l'envers)
           L.marker([mla, mlo], {interactive:false, keyboard:false,
-            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb' + (km ? '' : ' h') + sz + '">' + (km ? (k / 1000) : pkFmt(k)) + '</span>'})}).addTo(pkLayer);
+            icon:L.divIcon({className:'pkm', iconSize:[0, 0], iconAnchor:[0, 0],
+              html:'<div class="pkr" style="transform:rotate(' + ang.toFixed(1) + 'deg)"><i class="pkt' + (km ? '' : ' h') + '"></i><span class="pkb' + (km ? '' : ' h') + sz + '">' + (km ? (k / 1000) : pkFmt(k)) + '</span></div>'})}).addTo(pkLayer);
           n++;
         }
       }
