@@ -256,6 +256,14 @@
     var k = window.devicePixelRatio || 1;
     return Math.round(x * k) + ',' + Math.round(y * k);
   };
+  // Bandeau pendant l'avance rapide (double appui sur le volume).
+  window.__pnCruise = function(dir){
+    var b = document.getElementById('__pnCruise');
+    if(!dir){ if(b) b.remove(); return; }
+    if(!b){ b = document.createElement('div'); b.id = '__pnCruise'; document.body.appendChild(b); }
+    b.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:2147483647;padding:10px 16px;border-radius:14px;background:#7a3fb8;color:#fff;font:700 15px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45);white-space:nowrap';
+    b.textContent = (dir > 0 ? '⏩ Avance rapide' : '⏪ Recul rapide') + ' · appuie sur le volume pour arrêter';
+  };
   window.__pnLearned = function(){ try { return JSON.parse(localStorage.getItem('__pn_holdLearn')); } catch(e){ return null; } };
   window.__pnStep = function(dir){
     var b = window.__pnArrow(dir);
@@ -347,7 +355,9 @@
       ov = document.createElement('div'); ov.id = '__pnWait';
       ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#0d1b26;color:#eef3f7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font:600 17px system-ui,sans-serif;text-align:center;padding:24px';
       ov.innerHTML = '<div style="width:42px;height:42px;border-radius:50%;border:4px solid #2a3b49;border-top-color:#b07ae0;animation:__pnSpin 1s linear infinite"></div>'
-        + '<div>Imajnet : on t\'emmène au point choisi…</div><div style="font-weight:400;font-size:13px;color:#8fa3b3">Touche l\'écran pour afficher Imajnet tout de suite</div>'
+        + '<div>Imajnet : on t\'emmène au point choisi…</div>'
+        + '<div style="margin-top:10px;padding:14px 16px;border-radius:14px;background:#2a1f36;border:1px solid #b07ae0;max-width:340px;font-size:16px;line-height:1.4">⏩ <b>Double appui</b> sur <b>volume +</b> ou <b>volume −</b> :<br>avance (ou recule) <b>rapide</b> en continu.<br><span style="font-weight:400;font-size:14px;color:#cdb8e8">Un appui sur le volume l\'arrête. Appui long : défile tant que tu tiens.</span></div>'
+        + '<div style="font-weight:400;font-size:13px;color:#8fa3b3">Touche l\'écran pour afficher Imajnet tout de suite</div>'
         + '<style>@keyframes __pnSpin{to{transform:rotate(360deg)}}</style>';
       ov.onclick = hideOv;
       document.body.appendChild(ov);

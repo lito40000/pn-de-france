@@ -193,6 +193,25 @@ public class ImajnetActivity extends Activity {
         e.recycle();
     }
 
+    // Double appui sur volume + ou − : avance (ou recule) en continu, comme un doigt laissé sur la flèche,
+    // jusqu'au prochain appui sur le volume.
+    private int cruise = 0, lastDir = 0;
+    private long lastPress = 0;
+    private boolean swallowUp = false;
+
+    private void startCruise(int dir) {
+        volumeUp();
+        cruise = dir;
+        volumeDown(dir);
+        if (web != null) web.evaluateJavascript("window.__pnCruise&&window.__pnCruise(" + dir + ")", null);
+    }
+
+    private void stopCruise() {
+        cruise = 0;
+        volumeUp();
+        if (web != null) web.evaluateJavascript("window.__pnCruise&&window.__pnCruise(0)", null);
+    }
+
     private void volumeDown(int dir) {
         keyHeld = true;
         stepDir = dir;
@@ -243,7 +262,23 @@ public class ImajnetActivity extends Activity {
     public boolean onKeyDown(int code, android.view.KeyEvent ev) {
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
             int dir = code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
-            if (ev.getRepeatCount() == 0 || stepDir != dir) { if (stepDir != 0 && stepDir != dir) volumeUp(); volumeDown(dir); }
+            if (ev.getRepeatCount() > 0) return true;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (cruise != 0) {                         // avance rapide en cours : un appui l'arrête
+                stopCruise();
+                swallowUp = true;
+                lastPress = 0;
+                return true;
+            }
+            if (now - lastPress < 400 && lastDir == dir) {   // double appui : avance rapide continue
+                lastPress = 0;
+                startCruise(dir);
+                swallowUp = true;
+                return true;
+            }
+            lastPress = now; lastDir = dir;
+            if (stepDir != 0 && stepDir != dir) volumeUp();
+            volumeDown(dir);
             return true;
         }
         return super.onKeyDown(code, ev);
@@ -252,6 +287,7 @@ public class ImajnetActivity extends Activity {
     @Override
     public boolean onKeyUp(int code, android.view.KeyEvent ev) {
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (swallowUp) { swallowUp = false; return true; }   // relâchement du double appui : on continue d'avancer
             volumeUp();
             return true;
         }
@@ -261,7 +297,7 @@ public class ImajnetActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (stepDir != 0) volumeUp();
+        if (cruise != 0) stopCruise(); else if (stepDir != 0) volumeUp();
         CookieManager.getInstance().flush();
     }
 
