@@ -4,6 +4,16 @@
 // 2. Formulaire de connexion : on remplit l'identifiant et le mot de passe et on valide.
 // Au plus 2 envois du formulaire et 3 appuis sur « Se connecter » par tranche de 5 minutes, pour ne pas bloquer le compte.
 (function(U, P){
+  // Position du PN choisi : la géolocalisation d'Imajnet (bouton « ma position ») y emmène directement.
+  var T = window.__pnTarget;
+  if(T && isFinite(T.lat) && isFinite(T.lon) && navigator.geolocation && !navigator.geolocation.__pn){
+    var pos = function(){ return {coords:{latitude:T.lat, longitude:T.lon, accuracy:5, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()}; };
+    var g = {__pn:1,
+      getCurrentPosition:function(ok){ setTimeout(function(){ ok(pos()); }, 50); },
+      watchPosition:function(ok){ setTimeout(function(){ ok(pos()); }, 50); return 1; },
+      clearWatch:function(){}};
+    try { Object.defineProperty(navigator, 'geolocation', {configurable:true, get:function(){ return g; }}); } catch(e){}
+  }
   if(window.__pnLogin) return; window.__pnLogin = 1;
   var t0 = Date.now(), done = false;
   function vis(e){ if(!e || e.disabled) return false; var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }
@@ -50,7 +60,7 @@
     if(btn && quota('enter', 3)){ done = true; btn.removeAttribute('target'); btn.click(); setTimeout(function(){ done = false; window.__pnLogin = 1; tick(); }, 1500); return; }
     setTimeout(tick, 500);
   }
-  tick();
+  if(U && P) tick();
 
   // Bouton « Lien » (temporaire) : affiche et copie l'adresse de la vue actuelle d'Imajnet,
   // pour trouver comment ouvrir Imajnet directement sur un PN.

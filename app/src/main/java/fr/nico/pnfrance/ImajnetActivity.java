@@ -23,9 +23,10 @@ import org.json.JSONObject;
  * L'identifiant et le mot de passe viennent de la page (Sections › Imajnet), ils ne sont pas dans le code.
  */
 public class ImajnetActivity extends Activity {
-    static final String EXTRA_URL = "url", EXTRA_USER = "user", EXTRA_PASS = "pass";
+    static final String EXTRA_URL = "url", EXTRA_USER = "user", EXTRA_PASS = "pass", EXTRA_LAT = "lat", EXTRA_LON = "lon";
     private WebView web;
     private String user = "", pass = "";
+    private double lat = Double.NaN, lon = Double.NaN;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -35,6 +36,8 @@ public class ImajnetActivity extends Activity {
         if (url == null || url.isEmpty()) url = "https://www.imajnet.net/fr/";
         user = nz(in.getStringExtra(EXTRA_USER));
         pass = nz(in.getStringExtra(EXTRA_PASS));
+        lat = in.getDoubleExtra(EXTRA_LAT, Double.NaN);
+        lon = in.getDoubleExtra(EXTRA_LON, Double.NaN);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -89,11 +92,24 @@ public class ImajnetActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String u, android.graphics.Bitmap icon) { autoLogin(); }
+
+            @Override
             public void onPageFinished(WebView view, String u) {
                 autoLogin();
                 CookieManager.getInstance().flush();
             }
         });
+
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback cb) {
+                boolean ok = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                cb.invoke(origin, ok, false);
+            }
+        });
+        s.setGeolocationEnabled(true);
 
         if (state != null) web.restoreState(state);
         else web.loadUrl(url);
@@ -101,10 +117,10 @@ public class ImajnetActivity extends Activity {
 
     /** Remplit et valide le formulaire de connexion s'il apparaît (y compris s'il arrive après le chargement). */
     private void autoLogin() {
-        if (user.isEmpty() || pass.isEmpty()) return;
         String code = script();
         if (code == null) return;
-        String js = code.trim() + "(" + JSONObject.quote(user) + "," + JSONObject.quote(pass) + ");";
+        String target = Double.isNaN(lat) || Double.isNaN(lon) ? "null" : "{lat:" + lat + ",lon:" + lon + "}";
+        String js = "window.__pnTarget=" + target + ";" + code.trim() + "(" + JSONObject.quote(user) + "," + JSONObject.quote(pass) + ");";
         web.evaluateJavascript(js, null);
     }
 
@@ -151,6 +167,13 @@ public class ImajnetActivity extends Activity {
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private static String nz(String s) { return s == null ? "" : s; }
+
+    static Intent intent(Activity from, String url, String user, String pass, double lat, double lon) {
+        Intent i = intent(from, url, user, pass);
+        i.putExtra(EXTRA_LAT, lat);
+        i.putExtra(EXTRA_LON, lon);
+        return i;
+    }
 
     static Intent intent(Activity from, String url, String user, String pass) {
         Intent i = new Intent(from, ImajnetActivity.class);

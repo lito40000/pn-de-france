@@ -415,7 +415,8 @@ function openImajInApp(e){
   if(!window.PNImaj) return false;
   e.preventDefault();
   let l = {}; try { l = JSON.parse(localStorage.getItem('imajnet.login')) || {}; } catch(err){}
-  try { PNImaj.open(e.currentTarget.href || IMAJNET_HOME, l.u || '', l.p || ''); } catch(err){ return false; }
+  const a = e.currentTarget, url = a.href || IMAJNET_HOME, lat = +a.dataset.lat, lon = +a.dataset.lon;
+  try { if(PNImaj.openAt && isFinite(lat) && a.dataset.lat) PNImaj.openAt(url, l.u || '', l.p || '', lat, lon); else PNImaj.open(url, l.u || '', l.p || ''); } catch(err){ return false; }
   return true;
 }
 $('ijGo').addEventListener('click', openImajInApp);
@@ -522,6 +523,7 @@ function openSheet(i){
   $('vSV').href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + ll;
   $('vMP').href = 'https://www.mapillary.com/app/?lat=' + p.lat.toFixed(6) + '&lng=' + p.lon.toFixed(6) + '&z=17';
   $('vIJ').href = imajnetUrl(p);
+  $('vIJ').dataset.lat = p.lat; $('vIJ').dataset.lon = p.lon;
   $('vIJ').dataset.copy = 'Ligne ' + p.ligne + ' PK ' + p.pk + ' · ' + p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
   $('copy').textContent = 'Copier';
   showFavState(p);

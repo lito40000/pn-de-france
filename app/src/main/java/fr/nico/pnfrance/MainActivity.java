@@ -106,6 +106,12 @@ public class MainActivity extends Activity {
         public void open(String url, String user, String pass) {
             runOnUiThread(() -> startActivity(ImajnetActivity.intent(MainActivity.this, url, user, pass)));
         }
+
+        /** Idem, en plaçant la « position » vue par Imajnet sur le PN choisi. */
+        @JavascriptInterface
+        public void openAt(String url, String user, String pass, double lat, double lon) {
+            runOnUiThread(() -> startActivity(ImajnetActivity.intent(MainActivity.this, url, user, pass, lat, lon)));
+        }
     }
 
     public class UpdBridge {
