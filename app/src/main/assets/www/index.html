@@ -629,13 +629,16 @@ function drawPkMarks(){
       const a = sg.p;
       for(let i = 0; i + 5 < a.length && n < 600; i += 3){
         const la = a[i] / 1e5, lo = a[i + 1] / 1e5, lb = a[i + 3] / 1e5, lob = a[i + 4] / 1e5;
-        if(!b.contains([la, lo]) && !b.contains([lb, lob])) continue;
+        // Le tronçon peut traverser l'écran sans qu'aucune de ses extrémités n'y soit (zoom très près) : on teste son cadre.
+        if(Math.max(la, lb) < b.getSouth() || Math.min(la, lb) > b.getNorth() || Math.max(lo, lob) < b.getWest() || Math.min(lo, lob) > b.getEast()) continue;
         const p1 = a[i + 2], p2 = a[i + 5], lo_ = Math.min(p1, p2), hi = Math.max(p1, p2);
         for(let k = Math.ceil(lo_ / step) * step; k <= hi && n < 600; k += step){
-          const key = line + ':' + vk + ':' + k; if(seen.has(key)) continue; seen.add(key);
           const t = p2 === p1 ? 0 : (k - p1) / (p2 - p1);
+          const mla = la + t * (lb - la), mlo = lo + t * (lob - lo);
+          if(!b.contains([mla, mlo])) continue;   // borne hors de l'écran
+          const key = line + ':' + vk + ':' + k; if(seen.has(key)) continue; seen.add(key);
           const km = k % 1000 === 0;
-          L.marker([la + t * (lb - la), lo + t * (lob - lo)], {interactive:false, keyboard:false,
+          L.marker([mla, mlo], {interactive:false, keyboard:false,
             icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb ' + vk + (km ? '' : ' h') + '">' + (km ? (k / 1000) : pkFmt(k)) + '<i>' + vl + '</i></span>'})}).addTo(pkLayer);
           n++;
         }
