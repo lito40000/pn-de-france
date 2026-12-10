@@ -218,13 +218,13 @@ n_pts = 0
 n_cut = 0
 
 
-def add_seg(out, line, voie, withpk):
+def add_seg(out, line, voie, withpk, q=0.0):
     global n_pts
     sm = simplify(withpk)
     flat = []
     for lon, lat, pk in sm:
         flat += [round(lat * 1e5), round(lon * 1e5), round(pk)]
-    out.setdefault(line, []).append({"v": voie, "p": flat})
+    out.setdefault(line, []).append({"v": voie, "p": flat, "q": q})
     n_pts += len(sm)
 for line, voie, d, e, pts in segs:
     if line not in lines_in:
@@ -239,7 +239,9 @@ for line, voie, d, e, pts in segs:
     if len(runs) != 1 or runs[0] != (0, len(withpk)):
         n_cut += 1
     for r0, r1 in runs:
-        add_seg(out, line, voie, withpk[r0:r1])
+        # q : PK annoncés par la SNCF incohérents avec la longueur réelle du tronçon (ex. 200 km de PK pour 20 km de voie)
+        q = abs(math.log(max(abs(e - d), 1.0) / L)) if L > 1000 else 0.0
+        add_seg(out, line, voie, withpk[r0:r1], q)
 print(f"PK : {n_cut} tronçons coupés ou retirés car hors service")
 
 
@@ -419,6 +421,99 @@ if ANCH or ANCH_CSV:
         import traceback; traceback.print_exc()
         print("PK : recalage impossible :", e)
 consistency(out, "après recalage")
+
+
+REF = re.compile(r"v?1|unique|u|vu", re.I)
+MAIN = re.compile(r"v?1|v?2|unique|u|vu", re.I)
+
+
+def harmonize(out):
+    """
+    Les voies d'une même ligne, côte à côte, doivent porter le même PK.
+    1) un tronçon de la voie de référence (V1 / voie unique) dont les PK SNCF sont incohérents avec sa longueur
+       reprend les PK de la voie voisine saine (V2) ;
+    2) toutes les autres voies (V2…) reprennent ensuite les PK de la voie de référence là où elles la longent.
+    """
+    fixed = {}
+    for line, segs in out.items():
+        for sg in segs:
+            sg["bb"] = seg_bbox(sg)
+        main = [sg for sg in segs if MAIN.fullmatch(sg["v"])]
+        if len(main) < 2:
+            continue
+        refs = [sg for sg in main if REF.fullmatch(sg["v"])]
+        others = [sg for sg in main if not REF.fullmatch(sg["v"])]
+
+        def copy_from(dst, srcs, maxd=15):
+            if not srcs:
+                return 0
+            a, n, got = dst["p"], 0, {}
+            for i in range(0, len(a), 3):
+                lat, lon = a[i] / 1e5, a[i + 1] / 1e5
+                best = None
+                for o in srcs:
+                    bb = o["bb"]
+                    if lat < bb[0] - .0003 or lat > bb[2] + .0003 or lon < bb[1] - .0004 or lon > bb[3] + .0004:
+                        continue
+                    r = project(o, lat, lon, maxd)
+                    if r and (best is None or r[0] < best[0]):
+                        best = r
+                if best:
+                    got[i // 3] = best[1]
+            if not got:
+                return 0
+            m = len(a) // 3
+            idx = sorted(got)
+            # pente réelle (PK par mètre) d'après les points repris, sinon le sens d'origine
+            if len(idx) >= 2 and idx[-1] != idx[0]:
+                sgn = 1 if got[idx[-1]] >= got[idx[0]] else -1
+            else:
+                sgn = 1 if a[-1] >= a[2] else -1
+            along = [0.0]
+            for j in range(1, m):
+                along.append(along[-1] + dist((a[3 * j - 2] / 1e5, a[3 * j - 3] / 1e5), (a[3 * j + 1] / 1e5, a[3 * j] / 1e5)))
+            new = [a[3 * j + 2] for j in range(m)]
+            import bisect
+            for j in range(m):
+                if j in got:
+                    new[j] = got[j]
+                    continue
+                k = bisect.bisect_left(idx, j)
+                near = min((x for x in (idx[k - 1] if k else None, idx[k] if k < len(idx) else None) if x is not None), key=lambda x: abs(x - j))
+                if dst["q"] >= 0.15:
+                    new[j] = got[near] + sgn * (along[j] - along[near])      # PK SNCF faux : on suit la vraie longueur
+                else:
+                    new[j] = a[3 * j + 2] + (got[near] - a[3 * near + 2])    # simple décalage
+            for j in range(m):
+                if abs(new[j] - a[3 * j + 2]) > 5:
+                    a[3 * j + 2] = round(new[j]); n += 1
+            return n
+
+        healthy = [o for o in others if o["q"] < 0.15]
+        for sg in refs:
+            if sg["q"] >= 0.15:
+                k = copy_from(sg, healthy)
+                if k:
+                    fixed[line] = fixed.get(line, 0) + k
+        for sg in others:
+            k = copy_from(sg, refs)
+            if k:
+                fixed[line] = fixed.get(line, 0) + k
+    top = sorted(fixed.items(), key=lambda x: -x[1])[:10]
+    print(f"PK : voies harmonisées sur {len(fixed)} lignes ; plus de points repris : " + ", ".join(f"{l} ({n})" for l, n in top))
+    bad = sorted({l for l, segs in out.items() for sg in segs if sg["q"] >= 0.15})
+    print(f"PK : {len(bad)} lignes ont au moins un tronçon SNCF aux PK incohérents avec sa longueur : " + ", ".join(bad[:30]))
+
+
+try:
+    harmonize(out)
+except Exception as e:
+    import traceback; traceback.print_exc()
+    print("PK : harmonisation impossible :", e)
+for segs in out.values():
+    for sg in segs:
+        sg.pop("q", None); sg.pop("bb", None)
+consistency(out, "après harmonisation des voies")
 
 # pk.js : le Sud-Ouest d'un bloc (anciennes versions de l'appli)
 def in_sw(sg):
