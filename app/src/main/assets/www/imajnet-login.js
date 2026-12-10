@@ -64,15 +64,32 @@
   }
   if(U && P) tick();
 
-  // Touche maintenue : une photo tout de suite, puis défilement qui accélère jusqu'à ~10 photos/s (comme un train).
-  var HOLD = {first:350, start:220, min:100, accel:0.85};
-  var holdT = null, holdDir = 0;
+  // Vitesse proportionnelle à l'appui (avance et recul) :
+  // - appui simple : 1 photo ;
+  // - appuis rapprochés : chaque appui fait avancer de plus en plus de photos (plus tu tapes vite, plus ça va vite) ;
+  // - appui long : pleine vitesse (~10 photos/s), comme un train, jusqu'au relâchement.
+  var HOLD = {first:350, start:200, min:100, accel:0.8, burstGap:100, tapWindow:900, maxPerTap:6};
+  var holdT = null, holdDir = 0, taps = [], burstT = null;
+  var burst = function(dir, n){
+    clearTimeout(burstT);
+    var k = 0; var go = function(){ if(k++ >= n) return; window.__pnStep(dir); burstT = setTimeout(go, HOLD.burstGap); }; go();
+  };
   window.__pnHold = function(dir){
     clearTimeout(holdT); holdDir = dir;
     if(!dir) return;
-    window.__pnStep(dir);
+    var now = Date.now();
+    taps = taps.filter(function(t){ return t.d === dir && now - t.t < HOLD.tapWindow * 3; });
+    var last = taps.length ? taps[taps.length - 1].t : 0;
+    if(last && now - last > HOLD.tapWindow) taps = [];
+    taps.push({t:now, d:dir});
+    var n = 1;
+    if(taps.length >= 2){
+      var span = (taps[taps.length - 1].t - taps[Math.max(0, taps.length - 4)].t) / (Math.min(taps.length, 4) - 1);   // écart moyen entre appuis
+      n = Math.max(1, Math.min(HOLD.maxPerTap, Math.round(800 / Math.max(span, 80))));
+    }
+    burst(dir, n);
     var delay = HOLD.start;
-    var loop = function(){ if(holdDir !== dir) return; window.__pnStep(dir); delay = Math.max(HOLD.min, delay * HOLD.accel); holdT = setTimeout(loop, delay); };
+    var loop = function(){ if(holdDir !== dir) return; clearTimeout(burstT); window.__pnStep(dir); delay = Math.max(HOLD.min, delay * HOLD.accel); holdT = setTimeout(loop, delay); };
     holdT = setTimeout(loop, HOLD.first);
   };
   // Boutons de volume (appli Android) : +1 avance d'une photo, -1 recule.
