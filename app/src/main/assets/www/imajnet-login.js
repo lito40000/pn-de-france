@@ -51,4 +51,24 @@
     setTimeout(tick, 500);
   }
   tick();
+
+  // Bouton « Lien » (temporaire) : affiche et copie l'adresse de la vue actuelle d'Imajnet,
+  // pour trouver comment ouvrir Imajnet directement sur un PN.
+  function linkBtn(){
+    if(!document.body || document.getElementById('__pnLink')) return;
+    var b = document.createElement('button'); b.id = '__pnLink'; b.textContent = '🔗 Lien';
+    b.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:2147483647;padding:10px 14px;border-radius:12px;border:0;background:#ff5a4e;color:#fff;font:700 15px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.4)';
+    b.onclick = function(){
+      var t = location.href;
+      try { navigator.clipboard.writeText(t); } catch(e){}
+      try { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); } catch(e){}
+      var o = document.getElementById('__pnLinkBox') || document.createElement('div'); o.id = '__pnLinkBox';
+      o.style.cssText = 'position:fixed;left:10px;right:10px;bottom:60px;z-index:2147483647;padding:12px;border-radius:12px;background:#141f29;color:#eef3f7;font:13px/1.4 monospace;word-break:break-all;user-select:text;-webkit-user-select:text;box-shadow:0 4px 14px rgba(0,0,0,.5)';
+      o.innerHTML = '<b style="font-family:system-ui">Lien copié ✓ (colle-le à Claude)</b><br>'; o.appendChild(document.createTextNode(t));
+      o.onclick = function(){ o.remove(); };
+      document.body.appendChild(o);
+    };
+    document.body.appendChild(b);
+  }
+  linkBtn(); setInterval(linkBtn, 2000);
 })
