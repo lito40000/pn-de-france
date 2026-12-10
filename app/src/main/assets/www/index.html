@@ -1251,9 +1251,9 @@ window.closeSheetIfOpen = () => {
     g.beginPath(); g.moveTo(150, 520); g.lineTo(250, 520); g.stroke();                // ligne d'arrêt
     // reflet rouge des feux sur la route
     if(lightOn){
-      const rr = g.createRadialGradient(lightOn < 0 ? 280 : 304, 620, 10, 292, 620, 150);
-      rr.addColorStop(0, 'rgba(255,40,30,.28)'); rr.addColorStop(1, 'rgba(255,40,30,0)');
-      g.fillStyle = rr; g.fillRect(100, 500, 300, 300);
+      [[112, lightOn < 0], [288, lightOn > 0]].forEach(r => { if(!r[1]) return; const rr = g.createRadialGradient(r[0], 610, 10, r[0], 610, 140);
+      rr.addColorStop(0, 'rgba(255,40,30,.26)'); rr.addColorStop(1, 'rgba(255,40,30,0)');
+      g.fillStyle = rr; g.fillRect(r[0] - 150, 480, 300, 320); });
     }
   }
 
@@ -1399,12 +1399,14 @@ window.closeSheetIfOpen = () => {
     // barrière du fond (de l'autre côté de la voie), puis train, puis barrière et feux de devant
     const down = ease(seg(t, .5, 1.5)) * (1 - ease(seg(t, 4.3, 5.3)));
     const ang = (-80 + 80 * down) * Math.PI / 180;
-    barrier(232, 468, 56, -ang, -1);
+    // passage à niveau centré : route au milieu, une demi-barrière de chaque côté, feux des deux côtés
+    barrier(172, 468, 58, ang, 1);           // de l'autre côté de la voie, à gauche
     train(t);
     // poussière soulevée
     if(pass > 0 && pass < 1){ g.fillStyle = 'rgba(200,180,150,.35)'; for(const p of dust){ const xx = (p.x * 420 + t * 260 * p.v) % 440 - 20, yy = 470 + p.y * 28; g.globalAlpha = .35 * Math.sin(pass * Math.PI); g.beginPath(); g.arc(xx, yy, p.s, 0, 7); g.fill(); } g.globalAlpha = 1; }
-    barrier(150, 528, 118, ang, 1);
-    lightsBox(292, 530, phase, lightsOn);
+    lightsBox(112, 530, !phase, lightsOn);   // feux à gauche
+    lightsBox(288, 530, phase, lightsOn);    // feux à droite
+    barrier(252, 528, 110, ang, -1);         // de ce côté, à droite
     // lueur du phare qui arrive par la gauche
     const pre = seg(t, .9, 1.7) * (1 - seg(t, 1.7, 2.0));
     if(pre > 0){ const hg = g.createRadialGradient(0, 455, 2, 0, 455, 140); hg.addColorStop(0, 'rgba(255,250,220,' + (.7 * pre) + ')'); hg.addColorStop(1, 'rgba(255,250,220,0)'); g.fillStyle = hg; g.fillRect(-20, 330, 200, 250); }
