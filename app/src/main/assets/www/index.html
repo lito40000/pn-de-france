@@ -485,8 +485,8 @@ function parseZone(z){
     key:norm(title + ' ' + desc + ' ' + (line || '') + ' ' + (line && voie ? line + '-' + voie : '') + ' ' + pk + ' ' + pk.replace('+', '.')), _x:[cls, obs, com]};
 }
 
-/* Symbole de passage à niveau : panneau triangulaire rouge (comme le panneau routier « passage à niveau »)
-   avec une barrière rouge et blanche sur son poteau. Bord jaune si le PN est en favori. */
+/* Symbole de passage à niveau : le panneau routier « passage à niveau muni de barrières »
+   (triangle rouge, palissade noire). Bord jaune si le PN est en favori. */
 const PNMarker = L.CircleMarker.extend({
   _updateBounds(){   // zone redessinée assez grande pour tout le panneau (sinon il est coupé)
     const r = this._radius * 2.4 + this._clickTolerance(), p = [r, r];
@@ -501,12 +501,17 @@ const PNMarker = L.CircleMarker.extend({
     ctx.save(); ctx.translate(pt.x, pt.y); ctx.lineJoin = 'round';
     tri(); ctx.lineWidth = o.weight + 3.2; ctx.strokeStyle = o.color; ctx.stroke();            // liseré extérieur (blanc / jaune)
     tri(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = Math.max(2, s * 0.24); ctx.strokeStyle = o.fillColor; ctx.stroke();  // bord rouge
-    // barrière : poteau à gauche + lisse rayée rouge / blanc
-    const y = bot - s * 0.5, x0 = -s * 0.52, x1 = s * 0.6, bh = Math.max(2.5, s * 0.3);
-    ctx.fillStyle = '#222'; ctx.fillRect(x0 - bh * 0.7, y - bh * 0.5, bh * 0.75, s * 0.5);      // poteau
-    ctx.fillStyle = '#d0021b'; ctx.fillRect(x0, y - bh / 2, x1 - x0, bh);                       // lisse
-    ctx.fillStyle = '#fff';
-    for(let k = 1; k < 4; k += 2){ const xa = x0 + (x1 - x0) * k / 4; ctx.fillRect(xa, y - bh / 2, (x1 - x0) / 4, bh); }
+    // barrière en palissade noire (panneau « passage à niveau muni de barrières »)
+    const fw = s * 1.0, fb = bot - s * 0.2, ft = fb - s * 0.62, n = 5, pw = fw / (n * 1.75), gap = (fw - n * pw) / (n - 1);
+    ctx.fillStyle = '#111';
+    for(let k = 0; k < n; k++){
+      const x = -fw / 2 + k * (pw + gap);
+      ctx.fillRect(x, ft + pw * 0.9, pw, fb - ft - pw * 0.9);                       // planche
+      ctx.beginPath(); ctx.moveTo(x - pw * 0.45, ft + pw * 1.0); ctx.lineTo(x + pw / 2, ft); ctx.lineTo(x + pw * 1.45, ft + pw * 1.0); ctx.closePath(); ctx.fill();   // pointe
+    }
+    const rh = Math.max(1.2, s * 0.11);
+    ctx.fillRect(-fw / 2 - pw * 0.4, ft + (fb - ft) * 0.33, fw + pw * 0.8, rh);      // traverse haute
+    ctx.fillRect(-fw / 2 - pw * 0.4, ft + (fb - ft) * 0.72, fw + pw * 0.8, rh);      // traverse basse
     ctx.restore();
   }
 });
