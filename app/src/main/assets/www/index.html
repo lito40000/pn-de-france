@@ -670,10 +670,10 @@ function drawPkMarks(){
           const t = p2 === p1 ? 0 : (k - p1) / (p2 - p1);
           const mla = la + t * (lb - la), mlo = lo + t * (lob - lo);
           if(!b.contains([mla, mlo])) continue;   // borne hors de l'écran
-          const key = line + ':' + vk + ':' + k; if(seen.has(key)) continue; seen.add(key);
+          const key = line + ':' + k; if(seen.has(key)) continue; seen.add(key);   // une seule borne par PK
           const km = k % 1000 === 0;
           L.marker([mla, mlo], {interactive:false, keyboard:false,
-            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb ' + vk + (km ? '' : ' h') + sz + '">' + (km ? (k / 1000) : pkFmt(k)) + '</span>'})}).addTo(pkLayer);
+            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb' + (km ? '' : ' h') + sz + '">' + (km ? (k / 1000) : pkFmt(k)) + '</span>'})}).addTo(pkLayer);
           n++;
         }
       }
