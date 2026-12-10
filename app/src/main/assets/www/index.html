@@ -720,7 +720,7 @@ function search(force){
   if(mpk && (mpk[1] || lineFilter)){
     const line = mpk[1] || lineFilter, pk = (Math.abs(+mpk[2]) * 1000 + +mpk[3].padEnd(3, '0')) * (mpk[2].startsWith('-') ? -1 : 1);
     const at = pkLocate(line, pk);
-    box.innerHTML = at ? '<button id="pkGo"><div><b>Ligne ' + line + ' · PK ' + pkFmt(pk) + '</b><br><span>Aller à cet endroit (position ≈ quelques dizaines de m)</span></div></button>'
+    box.innerHTML = at ? '<button id="pkGo"><div><b>Ligne ' + line + ' · PK ' + pkFmt(pk) + '</b><br><span>Aller à cet endroit (précision ≈ 10 à 20 m)</span></div></button>'
       : '<div class="empty">PK ' + pkFmt(pk) + ' introuvable sur la ligne ' + line + (PKD[line] ? '' : ' (ligne absente des données PK)') + '</div>';
     if(at) $('pkGo').onclick = () => { box.style.display = 'none'; $('q').blur(); map.flyTo([at.lat, at.lon], Math.max(map.getZoom(), 16), {duration:.6}); setTimeout(() => openPoint({lat:at.lat, lng:at.lon, onRail:true, name:''}), 700); };
     box.style.display = 'block';

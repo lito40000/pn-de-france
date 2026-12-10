@@ -3,7 +3,10 @@
 - dessiner les bornes kilométriques,
 - chercher un endroit par « ligne + PK ».
 
-Usage : build_pk.py <voies.geojson> <out.js> [lat_min lon_min lat_max lon_max]
+Usage : build_pk.py <voies.geojson> <out.js> [--anchors pn.js] [lat_min lon_min lat_max lon_max]
+
+--anchors pn.js : recale les PK sur ceux des passages à niveau (PK connus au mètre) : l'écart entre le PK
+calculé et le vrai PK des PN est corrigé le long de chaque ligne (interpolé entre PN).
 
 voies.geojson : export SNCF Réseau « fichier-de-formes-des-voies-du-reseau-ferre-national ».
 Chaque tronçon de voie a un PK de début et de fin : le PK de chaque point est interpolé
@@ -15,8 +18,12 @@ import math
 import re
 import sys
 
-src, dst = sys.argv[1], sys.argv[2]
-BOX = [float(x) for x in sys.argv[3:7]] if len(sys.argv) >= 7 else [42.3, -2.2, 45.3, 2.2]
+args = sys.argv[1:]
+ANCH = None
+if "--anchors" in args:
+    i = args.index("--anchors"); ANCH = args[i + 1]; del args[i:i + 2]
+src, dst = args[0], args[1]
+BOX = [float(x) for x in args[2:6]] if len(args) >= 6 else [42.3, -2.2, 45.3, 2.2]
 
 with open(src, encoding="utf-8") as f:
     data = json.load(f)
@@ -147,6 +154,81 @@ for line, voie, d, e, pts in segs:
         flat += [round(lat * 1e5), round(lon * 1e5), round(pk)]
     out.setdefault(line, []).append({"v": voie, "p": flat})
     n_pts += len(s)
+
+
+def calibrate(out, anchors_path):
+    """Recalage sur les PN : correction (vrai PK - PK calculé) interpolée le long de chaque ligne."""
+    txt = open(anchors_path, encoding="utf-8").read()
+    d = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])["pn"]
+    per = {}
+    for name, la, lo in zip(d["n"], d["la"], d["lo"]):
+        m = re.match(r"^(\d+)(?:-\w+)?\s+(\d+)\+(\d+)\s+PN", name)
+        if not m:
+            continue
+        line = m.group(1).zfill(6)
+        if line in out:
+            per.setdefault(line, []).append((la / 1e5, lo / 1e5, int(m.group(2)) * 1000 + int(m.group(3))))
+    tot = 0
+    for line, pns in per.items():
+        segs = out[line]
+        pairs = []
+        for lat, lon, true in pns:
+            kx, ky = 111320 * math.cos(math.radians(lat)), 110540
+            best = None
+            for sg in segs:
+                a = sg["p"]
+                for i in range(0, len(a) - 5, 3):
+                    ax, ay = (a[i + 1] / 1e5 - lon) * kx, (a[i] / 1e5 - lat) * ky
+                    bx, by = (a[i + 4] / 1e5 - lon) * kx, (a[i + 3] / 1e5 - lat) * ky
+                    if min(abs(ax), abs(bx)) > 2000 and ax * bx > 0:
+                        continue
+                    dx, dy = bx - ax, by - ay
+                    L2 = dx * dx + dy * dy
+                    t = max(0.0, min(1.0, -(ax * dx + ay * dy) / L2)) if L2 else 0.0
+                    dd = math.hypot(ax + t * dx, ay + t * dy)
+                    if dd <= 60 and (best is None or dd < best[0]):
+                        best = (dd, a[i + 2] + t * (a[i + 5] - a[i + 2]))
+            if best:
+                pairs.append((best[1], true - best[1]))
+        if len(pairs) < 2:
+            continue
+        pairs.sort()
+        # écarts aberrants (PN mal placé, autre voie) : on écarte ceux trop loin de la médiane de leurs voisins
+        good = []
+        for i, (c, df) in enumerate(pairs):
+            nb = sorted(x[1] for x in pairs[max(0, i - 3):i + 4])
+            if abs(df - nb[len(nb) // 2]) <= 80:
+                good.append((c, df))
+        if len(good) < 2:
+            continue
+        cs = [g[0] for g in good]
+        def corr(c):
+            if c <= cs[0]:
+                return good[0][1]
+            if c >= cs[-1]:
+                return good[-1][1]
+            lo_, hi = 0, len(cs) - 1
+            while hi - lo_ > 1:
+                mid = (lo_ + hi) // 2
+                if cs[mid] <= c: lo_ = mid
+                else: hi = mid
+            t = (c - cs[lo_]) / ((cs[hi] - cs[lo_]) or 1)
+            return good[lo_][1] + t * (good[hi][1] - good[lo_][1])
+        for sg in segs:
+            a = sg["p"]
+            for i in range(2, len(a), 3):
+                a[i] = round(a[i] + corr(a[i]))
+        tot += len(good)
+        if line == "650000":
+            print(f"PK : 650000 recalée sur {len(good)} PN (écart avant : médiane {sorted(abs(g[1]) for g in good)[len(good)//2]:.0f} m)")
+    print(f"PK : recalage sur {tot} PN au total")
+
+
+if ANCH:
+    try:
+        calibrate(out, ANCH)
+    except Exception as e:
+        print("PK : recalage impossible :", e)
 
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Tracé des voies avec PK (SNCF Réseau, fichier de formes des voies) : lat*1e5, lon*1e5, PK en m.\n")
