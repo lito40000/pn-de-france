@@ -185,7 +185,7 @@ if STATUT:
         print("PK : statuts trouvés =", vals)
         print("PK : colonnes statut =", kl, ks, kd, kf)
         print(f"PK : {len(in_service)} lignes en service")
-        if not in_service:
+        if not listed or not kd or not kf:
             in_service = None
     except Exception as e:
         print("PK : statuts illisibles :", e)
