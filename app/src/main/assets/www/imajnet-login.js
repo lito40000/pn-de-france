@@ -68,7 +68,7 @@
   // - chaque photo demandée attend qu'Imajnet ait changé de PK (sinon on réessaie : plus de « loupés ») ;
   // - appuis rapprochés : chaque appui demande plus de photos (plus tu tapes vite, plus ça va vite) ;
   // - appui long : pleine vitesse, aussi vite qu'Imajnet affiche les photos, jusqu'au relâchement.
-  var HOLD = {longAfter:250, gap:20, wait:900, retries:2, tapWindow:900, maxPerTap:8, fastStart:140, fastMin:45, fastAccel:0.8, stallMs:1500, stallSlow:1.6};
+  var HOLD = {longAfter:250, gap:20, wait:900, retries:2, tapWindow:900, maxPerTap:8, fastStart:90, fastMin:25, fastAccel:0.75, stallMs:1200, stallSlow:1.5, trial:1200};
   var Q = {dir:0, left:0, held:false, busy:false};
   var holdT = null, taps = [];
   var pkText = function(){
@@ -108,24 +108,40 @@
     if(taps.length >= 2){ var span = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); n = Math.max(1, Math.min(HOLD.maxPerTap, Math.round(800 / Math.max(span, 80)))); }
     Q.left += n;
     pump();
-    // Appui long : rafale d'appuis sans attendre chaque photo (Imajnet saute les photos intermédiaires, comme un train qui file).
-    // Si le PK ne bouge plus (Imajnet saturé), on ralentit un peu ; s'il repart, on réaccélère.
+    // Appui long : deux façons d'aller vite, l'appli garde la plus rapide (mesurée au premier appui long, puis retenue) :
+    //  - « doigt posé » sur la flèche d'Imajnet (sa vitesse d'appui maintenu) ;
+    //  - « rafale » d'appuis très rapprochés (Imajnet saute les photos intermédiaires).
     holdT = setTimeout(function(){
       Q.held = true; Q.left = 0;
-      // 1) On garde le doigt appuyé sur la flèche d'Imajnet : il défile alors à sa propre vitesse (la plus rapide).
-      var arrow = window.__pnArrow(dir), pk0 = pkText();
-      if(arrow && HOLD.native !== false){
-        window.__pnFinger(arrow, 'down');
-        Q.release = function(){ window.__pnFinger(arrow, 'up'); };
-        holdT = setTimeout(function(){
-          if(!Q.held) return;
-          if(pkText() !== pk0) return;            // ça défile tout seul : on laisse appuyé jusqu'au relâchement
-          Q.release(); Q.release = null; rafale(); // Imajnet ne défile pas en appui maintenu : rafale d'appuis
-        }, 900);
-        return;
-      }
-      rafale();
+      var mode = null; try { mode = localStorage.getItem('__pn_holdMode'); } catch(e){}
+      if(mode === 'rafale' || !window.__pnArrow(dir)) { rafale(); return; }
+      if(mode === 'native'){ native(); return; }
+      // Premier appui long : on essaie les deux et on compare le nombre de PK passés.
+      var c1 = counter(); native();
+      holdT = setTimeout(function(){
+        if(!Q.held) { c1.stop(); return; }
+        var nNative = c1.stop(); stopNative();
+        var c2 = counter(); rafale();
+        setTimeout(function(){
+          var nRafale = c2.stop();
+          var best = nRafale > nNative * 1.15 ? 'rafale' : 'native';
+          if(nNative + nRafale > 2){ try { localStorage.setItem('__pn_holdMode', best); } catch(e){} }
+          if(best === 'native' && Q.held && Q.dir === dir){ clearTimeout(holdT); native(); }
+        }, HOLD.trial);
+      }, HOLD.trial);
     }, HOLD.longAfter);
+    function counter(){
+      var n = 0, last = pkText(), on = true;
+      var tick = function(){ if(!on) return; var p = pkText(); if(p !== last){ n++; last = p; } setTimeout(tick, 25); };
+      tick();
+      return {stop:function(){ on = false; return n; }};
+    }
+    function native(){
+      var arrow = window.__pnArrow(dir); if(!arrow){ rafale(); return; }
+      window.__pnFinger(arrow, 'down');
+      Q.release = function(){ window.__pnFinger(arrow, 'up'); };
+    }
+    function stopNative(){ if(Q.release){ Q.release(); Q.release = null; } }
     function rafale(){
       var d = HOLD.fastStart, lastPk = pkText(), lastMove = Date.now();
       var fire = function(){
@@ -133,7 +149,7 @@
         window.__pnStep(dir);
         var pk = pkText();
         if(pk !== lastPk){ lastPk = pk; lastMove = Date.now(); d = Math.max(HOLD.fastMin, d * HOLD.fastAccel); }
-        else if(Date.now() - lastMove > HOLD.stallMs){ d = Math.min(400, d * HOLD.stallSlow); lastMove = Date.now(); }
+        else if(Date.now() - lastMove > HOLD.stallMs){ d = Math.min(300, d * HOLD.stallSlow); lastMove = Date.now(); }
         holdT = setTimeout(fire, d);
       };
       fire();
