@@ -170,13 +170,57 @@ public class ImajnetActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
-    // Boutons de volume : + avance, - recule ; maintenu = défile de plus en plus vite (comme un train).
-    // Le rythme est réglé dans imajnet-login.js (__pnHold), mis à jour à distance.
+    // Boutons de volume = un VRAI doigt sur les flèches ↑ / ↓ d'Imajnet (touchers Android envoyés à la page) :
+    // appui court = une photo, appui long = défilement d'Imajnet à sa vitesse maximale, comme au doigt.
+    // La page indique où sont les flèches (__pnArrowXY, mis à jour à distance) ; si elle ne les trouve pas,
+    // on revient à l'ancienne méthode (__pnHold).
     private int stepDir = 0;
+    private boolean keyHeld = false, touching = false, jsHold = false;
+    private long touchDownAt = 0;
+    private float touchX, touchY;
 
     private void hold(int dir) {
         stepDir = dir;
         if (web != null) web.evaluateJavascript("window.__pnHold?window.__pnHold(" + dir + "):(" + dir + "&&window.__pnStep&&window.__pnStep(" + dir + "))", null);
+    }
+
+    private void touch(int action) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (action == android.view.MotionEvent.ACTION_DOWN) touchDownAt = now;
+        android.view.MotionEvent e = android.view.MotionEvent.obtain(touchDownAt, now, action, touchX, touchY, 0);
+        e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        web.dispatchTouchEvent(e);
+        e.recycle();
+    }
+
+    private void volumeDown(int dir) {
+        keyHeld = true;
+        stepDir = dir;
+        if (web == null) return;
+        web.evaluateJavascript("(window.__pnArrowXY&&window.__pnArrowXY(" + dir + "))||''", v -> {
+            String xy = v == null ? "" : v.replace("\"", "");
+            String[] p = xy.split(",");
+            if (p.length == 2) {
+                try {
+                    touchX = Float.parseFloat(p[0]);
+                    touchY = Float.parseFloat(p[1]);
+                    touch(android.view.MotionEvent.ACTION_DOWN);
+                    touching = true;
+                    if (!keyHeld) { touch(android.view.MotionEvent.ACTION_UP); touching = false; }   // touche déjà relâchée
+                    return;
+                } catch (NumberFormatException ignored) {}
+            }
+            jsHold = true;
+            hold(dir);
+            if (!keyHeld) { hold(0); jsHold = false; }
+        });
+    }
+
+    private void volumeUp() {
+        keyHeld = false;
+        if (touching) { touch(android.view.MotionEvent.ACTION_UP); touching = false; }
+        if (jsHold) { hold(0); jsHold = false; }
+        stepDir = 0;
     }
 
     /** Les touches de volume passent par ici avant la page (la WebView pourrait sinon les garder). */
@@ -195,7 +239,7 @@ public class ImajnetActivity extends Activity {
     public boolean onKeyDown(int code, android.view.KeyEvent ev) {
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
             int dir = code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
-            if (ev.getRepeatCount() == 0 || stepDir != dir) hold(dir);
+            if (ev.getRepeatCount() == 0 || stepDir != dir) { if (stepDir != 0 && stepDir != dir) volumeUp(); volumeDown(dir); }
             return true;
         }
         return super.onKeyDown(code, ev);
@@ -204,7 +248,7 @@ public class ImajnetActivity extends Activity {
     @Override
     public boolean onKeyUp(int code, android.view.KeyEvent ev) {
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
-            hold(0);
+            volumeUp();
             return true;
         }
         return super.onKeyUp(code, ev);
@@ -213,7 +257,7 @@ public class ImajnetActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (stepDir != 0) hold(0);
+        if (stepDir != 0) volumeUp();
         CookieManager.getInstance().flush();
     }
 

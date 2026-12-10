@@ -239,6 +239,15 @@
     d.style.cssText = 'position:fixed;left:12px;right:12px;top:70px;z-index:2147483647;padding:12px 14px;border-radius:12px;background:#141f29f0;color:#fff;font:600 14px system-ui,sans-serif;text-align:center';
     document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 3500);
   };
+  // Pour l'appli Android : position (en pixels écran de la page) du centre de la flèche ↑ / ↓,
+  // où elle pose un vrai doigt quand on appuie sur le volume. Mettre window.__pnVolTouch = false pour revenir à l'ancienne méthode.
+  window.__pnArrowXY = function(dir){
+    if(window.__pnVolTouch === false) return '';
+    var b = window.__pnArrow(dir); if(!b) return '';
+    var r = b.getBoundingClientRect(), k = window.devicePixelRatio || 1, vv = window.visualViewport;
+    var sc = vv ? vv.scale : 1, ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
+    return Math.round(((r.left + r.width / 2) - ox) * sc * k) + ',' + Math.round(((r.top + r.height / 2) - oy) * sc * k);
+  };
   window.__pnLearned = function(){ try { return JSON.parse(localStorage.getItem('__pn_holdLearn')); } catch(e){ return null; } };
   window.__pnStep = function(dir){
     var b = window.__pnArrow(dir);
