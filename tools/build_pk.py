@@ -160,6 +160,7 @@ in_service = None
 if STATUT:
     try:
         import csv
+        csv.field_size_limit(1 << 30)
         in_service = {}
         with open(STATUT, encoding="utf-8-sig") as f:
             rows = list(csv.DictReader(f, delimiter=";"))
@@ -180,7 +181,8 @@ if STATUT:
             if d is not None and e is not None:
                 in_service.setdefault(line, []).append((min(d, e) - 300, max(d, e) + 300))
         print("PK : statuts trouvés =", vals)
-        print(f"PK : {len(in_service)} lignes (ou portions) en service")
+        print("PK : colonnes statut =", kl, ks, kd, kf)
+        print(f"PK : {len(in_service)} lignes en service")
         if not in_service:
             in_service = None
     except Exception as e:
