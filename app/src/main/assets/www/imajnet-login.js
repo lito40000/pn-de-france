@@ -114,6 +114,17 @@
     holdT = setTimeout(function(){
       Q.held = true; Q.left = 0;
       var mode = null; try { mode = localStorage.getItem('__pn_holdMode'); } catch(e){}
+      var L = window.__pnLearned();
+      if(L && window.__pnArrow(dir)){
+        // Geste appris sur ton doigt : on le reproduit ; s'il ne donne pas au moins ~70 % de ta vitesse, rafale à cette vitesse.
+        var c = counter(); native(L);
+        holdT = setTimeout(function(){
+          if(!Q.held) { c.stop(); return; }
+          var got = c.stop() / (HOLD.trial / 1000);
+          if(got < L.rate * 0.7){ stopNative(); rafale(Math.max(HOLD.fastMin, 1000 / (L.rate * 1.1))); }
+        }, HOLD.trial);
+        return;
+      }
       if(mode === 'rafale' || !window.__pnArrow(dir)) { rafale(); return; }
       if(mode === 'native'){ native(); return; }
       // Premier appui long : on essaie les deux et on compare le nombre de PK passés.
@@ -136,19 +147,19 @@
       tick();
       return {stop:function(){ on = false; return n; }};
     }
-    function native(){
+    function native(L){
       var arrow = window.__pnArrow(dir); if(!arrow){ rafale(); return; }
-      window.__pnFinger(arrow, 'down');
-      Q.release = function(){ window.__pnFinger(arrow, 'up'); };
+      window.__pnFinger(arrow, 'down', L);
+      Q.release = function(){ window.__pnFinger(arrow, 'up', L); };
     }
     function stopNative(){ if(Q.release){ Q.release(); Q.release = null; } }
-    function rafale(){
-      var d = HOLD.fastStart, lastPk = pkText(), lastMove = Date.now();
+    function rafale(target){
+      var d = target || HOLD.fastStart, lastPk = pkText(), lastMove = Date.now(), floor = target || HOLD.fastMin;
       var fire = function(){
         if(!Q.held || Q.dir !== dir) return;
         window.__pnStep(dir);
         var pk = pkText();
-        if(pk !== lastPk){ lastPk = pk; lastMove = Date.now(); d = Math.max(HOLD.fastMin, d * HOLD.fastAccel); }
+        if(pk !== lastPk){ lastPk = pk; lastMove = Date.now(); d = Math.max(Math.min(floor, HOLD.fastMin * 2), d * HOLD.fastAccel); }
         else if(Date.now() - lastMove > HOLD.stallMs){ d = Math.min(300, d * HOLD.stallSlow); lastMove = Date.now(); }
         holdT = setTimeout(fire, d);
       };
@@ -174,13 +185,14 @@
   };
   // Envoie un appui (down / up) au plus profond élément sous le centre de la flèche, comme un vrai doigt.
   var fingerOn = null;
-  window.__pnFinger = function(b, phase){
+  var byPath = function(b, path){ var n = b; (path || []).forEach(function(i){ if(n && n.children[i]) n = n.children[i]; }); return n; };
+  window.__pnFinger = function(b, phase, L){
     var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    var t = phase === 'down' ? (document.elementFromPoint(x, y) || b) : (fingerOn || b);
+    var t = phase === 'down' ? ((L && L.path ? byPath(b, L.path) : null) || document.elementFromPoint(x, y) || b) : (fingerOn || b);
     if(!b.contains(t) && !t.contains(b)) t = b;
     fingerOn = phase === 'down' ? t : null;
     var o = {bubbles:true, cancelable:true, composed:true, clientX:x, clientY:y, screenX:x, screenY:y, pointerId:1, pointerType:'touch', isPrimary:true, button:0, buttons:phase === 'down' ? 1 : 0};
-    var types = phase === 'down' ? ['pointerdown', 'touchstart', 'mousedown'] : ['pointerup', 'touchend', 'mouseup'];
+    var types = phase === 'down' ? ((L && L.down) || ['pointerdown', 'touchstart', 'mousedown']) : ((L && L.up) || ['pointerup', 'touchend', 'mouseup']);
     types.forEach(function(ty){
       try {
         if(/^pointer/.test(ty) && window.PointerEvent) t.dispatchEvent(new PointerEvent(ty, o));
@@ -193,6 +205,49 @@
     });
     return t;
   };
+  // Apprentissage : quand l'agent garde SON doigt sur la flèche ↑ ou ↓ d'Imajnet, on note les gestes reçus
+  // et la vitesse obtenue (PK par seconde). Les boutons de volume reproduisent ensuite exactement ce geste.
+  var lrn = null;
+  var pathTo = function(b, t){ var p = []; while(t && t !== b && t.parentElement){ p.unshift([].indexOf.call(t.parentElement.children, t)); t = t.parentElement; } return t === b ? p : null; };
+  ['pointerdown', 'touchstart', 'mousedown'].forEach(function(ty){
+    addEventListener(ty, function(ev){
+      if(!ev.isTrusted) return;
+      var d = 0, a;
+      if((a = window.__pnArrow(1)) && a.contains(ev.target)) d = 1;
+      else if((a = window.__pnArrow(-1)) && a.contains(ev.target)) d = -1;
+      if(!d) return;
+      if(!lrn || !lrn.on){
+        lrn = {d:d, t0:Date.now(), down:[], up:[], n:0, last:pkText(), on:true, path:pathTo(a, ev.target)};
+        var tick = function(){ if(!lrn || !lrn.on) return; var p = pkText(); if(p !== lrn.last){ lrn.n++; lrn.last = p; } setTimeout(tick, 25); };
+        tick();
+      }
+      if(lrn.down.indexOf(ty) < 0) lrn.down.push(ty);
+    }, true);
+  });
+  ['pointerup', 'touchend', 'mouseup', 'pointercancel', 'touchcancel'].forEach(function(ty){
+    addEventListener(ty, function(ev){
+      if(!ev.isTrusted || !lrn) return;
+      if(/cancel/.test(ty)){ lrn.on = false; return; }
+      if(lrn.up.indexOf(ty) < 0) lrn.up.push(ty);
+      if(!lrn.on) return;
+      setTimeout(function(){
+        if(!lrn || !lrn.on) return;
+        lrn.on = false;
+        var dur = (Date.now() - lrn.t0) / 1000;
+        if(dur > 1 && lrn.n >= 3){
+          var L = {rate:lrn.n / dur, down:lrn.down, up:lrn.up, path:lrn.path, at:Date.now()};
+          try { localStorage.setItem('__pn_holdLearn', JSON.stringify(L)); localStorage.removeItem('__pn_holdMode'); } catch(e){}
+          toast('Vitesse retenue : ' + L.rate.toFixed(1) + ' photos/s. Volume maintenu = pareil.');
+        }
+      }, 60);
+    }, true);
+  });
+  var toast = function(m){
+    var d = document.createElement('div'); d.textContent = m;
+    d.style.cssText = 'position:fixed;left:12px;right:12px;top:70px;z-index:2147483647;padding:12px 14px;border-radius:12px;background:#141f29f0;color:#fff;font:600 14px system-ui,sans-serif;text-align:center';
+    document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 3500);
+  };
+  window.__pnLearned = function(){ try { return JSON.parse(localStorage.getItem('__pn_holdLearn')); } catch(e){ return null; } };
   window.__pnStep = function(dir){
     var b = window.__pnArrow(dir);
     if(b){ window.__pnFinger(b, 'down'); var t = window.__pnFinger(b, 'up'); try { t.click(); } catch(e){ b.click(); } return; }
