@@ -68,7 +68,7 @@
   // - chaque photo demandée attend qu'Imajnet ait changé de PK (sinon on réessaie : plus de « loupés ») ;
   // - appuis rapprochés : chaque appui demande plus de photos (plus tu tapes vite, plus ça va vite) ;
   // - appui long : pleine vitesse, aussi vite qu'Imajnet affiche les photos, jusqu'au relâchement.
-  var HOLD = {longAfter:250, gap:20, wait:900, retries:2, tapWindow:900, maxPerTap:8};
+  var HOLD = {longAfter:250, gap:20, wait:900, retries:2, tapWindow:900, maxPerTap:8, fastStart:140, fastMin:45, fastAccel:0.8, stallMs:1500, stallSlow:1.6};
   var Q = {dir:0, left:0, held:false, busy:false};
   var holdT = null, taps = [];
   var pkText = function(){
@@ -108,7 +108,21 @@
     if(taps.length >= 2){ var span = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); n = Math.max(1, Math.min(HOLD.maxPerTap, Math.round(800 / Math.max(span, 80)))); }
     Q.left += n;
     pump();
-    holdT = setTimeout(function(){ Q.held = true; pump(); }, HOLD.longAfter);
+    // Appui long : rafale d'appuis sans attendre chaque photo (Imajnet saute les photos intermédiaires, comme un train qui file).
+    // Si le PK ne bouge plus (Imajnet saturé), on ralentit un peu ; s'il repart, on réaccélère.
+    holdT = setTimeout(function(){
+      Q.held = true; Q.left = 0;
+      var d = HOLD.fastStart, lastPk = pkText(), lastMove = Date.now();
+      var fire = function(){
+        if(!Q.held || Q.dir !== dir) return;
+        window.__pnStep(dir);
+        var pk = pkText();
+        if(pk !== lastPk){ lastPk = pk; lastMove = Date.now(); d = Math.max(HOLD.fastMin, d * HOLD.fastAccel); }
+        else if(Date.now() - lastMove > HOLD.stallMs){ d = Math.min(400, d * HOLD.stallSlow); lastMove = Date.now(); }
+        holdT = setTimeout(fire, d);
+      };
+      fire();
+    }, HOLD.longAfter);
   };
   // Boutons de volume (appli Android) : +1 avance d'une photo, -1 recule.
   // On touche les flèches rondes ↑ / ↓ en bas à gauche de la photo ; sinon flèches du clavier.
