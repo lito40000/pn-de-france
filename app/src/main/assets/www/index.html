@@ -364,7 +364,9 @@ function initMap(){
   $('zin').onclick = () => map.zoomIn();
   $('zout').onclick = () => map.zoomOut();
   $('home').onclick = () => { closeSheet(); map.flyToBounds(FR_BOUNDS, {duration:.8}); };
-  map.on('click', () => { if(Date.now() - openedAt > 400) closeSheet(); });
+  // Toucher la voie (ou appui long n'importe où) : fiche du point, avec Street View, Mapillary et Imajnet à cet endroit.
+  map.on('click', e => { if(Date.now() - openedAt <= 400) return; const r = railAt(e.latlng, 22); if(r) openPoint(r); else closeSheet(); });
+  map.on('contextmenu', e => { openPoint(railAt(e.latlng, 40) || {lat:e.latlng.lat, lng:e.latlng.lng, onRail:false}); });
 }
 
 function parseName(n){
@@ -499,10 +501,42 @@ function updateLabels(){
   }
   labelLayer = L.layerGroup(items).addTo(map);
 }
+/* Point de voie le plus proche (lignes du fond de carte) dans un rayon de tol pixels, ou null. */
+function railGL(){
+  try { if(railOverlay) return railOverlay.getMaplibreMap(); if(baseLayer && baseLayer.getMaplibreMap) return baseLayer.getMaplibreMap(); } catch(e){}
+  return null;
+}
+function railAt(ll, tol){
+  const gl = railGL(); if(!gl || !gl.getStyle) return null;
+  let ids = []; try { ids = gl.getStyle().layers.filter(l => /^pn-rail/.test(l.id)).map(l => l.id); } catch(e){ return null; }
+  if(!ids.length) return null;
+  const c = gl.project([ll.lng, ll.lat]);
+  let fs = []; try { fs = gl.queryRenderedFeatures([[c.x - tol, c.y - tol], [c.x + tol, c.y + tol]], {layers:ids}); } catch(e){ return null; }
+  let best = null;
+  for(const f of fs){
+    const g = f.geometry, lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+    for(const ln of lines) for(let k = 1; k < ln.length; k++){
+      const a = gl.project(ln[k - 1]), b = gl.project(ln[k]), dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+      const t = L2 ? Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / L2)) : 0;
+      const x = a.x + t * dx, y = a.y + t * dy, d = Math.hypot(x - c.x, y - c.y);
+      if(d <= tol && (!best || d < best.d)) best = {d, x, y, name:(f.properties && (f.properties.name || f.properties.ref)) || ''};
+    }
+  }
+  if(!best) return null;
+  const q = gl.unproject([best.x, best.y]);
+  return {lat:q.lat, lng:q.lng, onRail:true, name:best.name};
+}
+function openPoint(r){
+  openSheet({kind:'pt', title:r.onRail ? 'Point sur la voie' : 'Point choisi', ligne:'—', voie:'—', pk:'—', lat:r.lat, lon:r.lng, note:'', com:'', obs:'', cls:'',
+    sub:[r.name, r.onRail ? '' : 'Appui long : place-toi sur la voie pour plus de précision'].filter(Boolean).join(' · ')});
+}
+
 function openSheet(i){
-  const p = PN[i]; selected = i; openedAt = Date.now();
+  const pt = typeof i === 'object';
+  const p = pt ? i : PN[i]; selected = pt ? null : i; openedAt = Date.now();
+  $('favBtn').style.display = pt ? 'none' : ''; document.querySelector('.mynote').style.display = pt ? 'none' : '';
   $('t').textContent = p.title;
-  $('st').textContent = [p.ligne !== '—' ? 'Ligne ' + p.ligne : '', p.pk !== '—' ? 'PK ' + p.pk : '', p.kind === 'poi' ? 'Point d\'intérêt' : ''].filter(Boolean).join(' · ') || 'Passage à niveau';
+  $('st').textContent = pt ? (p.sub || 'Street View, Mapillary et Imajnet à cet endroit') : [p.ligne !== '—' ? 'Ligne ' + p.ligne : '', p.pk !== '—' ? 'PK ' + p.pk : '', p.kind === 'poi' ? 'Point d\'intérêt' : ''].filter(Boolean).join(' · ') || 'Passage à niveau';
   $('note').textContent = p.note || ''; $('note').style.display = p.note ? 'block' : 'none';
   $('meta').style.display = (p.ligne !== '—' || p.pk !== '—') ? '' : 'none';
   const rows = [['Commune', p.com], ['Route', p.obs], ['Type', CLASSES[p.cls] || (p.cls ? 'Classe ' + p.cls : '')]].filter(r => r[1]);
@@ -524,11 +558,11 @@ function openSheet(i){
   $('vMP').href = 'https://www.mapillary.com/app/?lat=' + p.lat.toFixed(6) + '&lng=' + p.lon.toFixed(6) + '&z=17';
   $('vIJ').href = imajnetUrl(p);
   $('vIJ').dataset.lat = p.lat; $('vIJ').dataset.lon = p.lon;
-  $('vIJ').dataset.copy = 'Ligne ' + p.ligne + ' PK ' + p.pk + ' · ' + p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
+  $('vIJ').dataset.copy = (pt ? '' : 'Ligne ' + p.ligne + ' PK ' + p.pk + ' · ') + p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
   $('copy').textContent = 'Copier';
-  showFavState(p);
+  if(!pt) showFavState(p);
   let moreOpen = false; try { moreOpen = localStorage.getItem('more') === '1'; } catch(e){}
-  const fv = favOf(p); if(fv && fv.note) moreOpen = true;
+  const fv = pt ? null : favOf(p); if(fv && fv.note) moreOpen = true;
   $('more').classList.toggle('open', moreOpen); $('moreBtn').textContent = moreOpen ? 'Masquer les infos ▴' : 'Infos et notes ▾';
   $('sheet').classList.add('open');
   const sh = $('sheet').firstElementChild.offsetHeight;
