@@ -105,6 +105,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .pkb{font:700 11px/1 Inter,system-ui,sans-serif;color:#1b1b1b;background:#ffe08a;border:1.5px solid #8a6a00;border-radius:6px;padding:2px 4px;white-space:nowrap;transform:translate(-50%,-50%);display:inline-block}.pkb.h{background:#fff7d6;font-weight:600;font-size:10px;border-width:1px}
 .pkb i{font-style:normal;font-weight:800;font-size:9px;margin-left:3px;padding:0 3px;border-radius:4px;background:#0002}
 .pkb.v1{background:#ffe08a;border-color:#8a6a00;transform:translate(-50%,-115%)}.pkb.v2{background:#9fd3ff;border-color:#1d5f99;transform:translate(-50%,15%)}.pkb.vu{background:#c9f2c0;border-color:#2f7a22}
+.pkb.s{font-size:9px;padding:1px 3px;border-width:1px}.pkb.xs{font-size:8px;padding:0 2px;border-width:1px}.pkb.s i,.pkb.xs i{display:none}
 .pkb.h.v1{background:#fff3c4}.pkb.h.v2{background:#d6ecff}.pkb.h.vu{background:#e6f9e1}
 .views a.full{grid-column:1/-1;border-color:#7a4b9c;background:#2a1f36}
 .coords{margin-top:10px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
@@ -484,6 +485,25 @@ function parseZone(z){
     key:norm(title + ' ' + desc + ' ' + (line || '') + ' ' + (line && voie ? line + '-' + voie : '') + ' ' + pk + ' ' + pk.replace('+', '.')), _x:[cls, obs, com]};
 }
 
+/* Symbole de passage à niveau : croix de Saint-André (rouge bordée de blanc), dessinée sur la carte. */
+const PNMarker = L.CircleMarker.extend({
+  _updatePath(){
+    const rd = this._renderer;
+    if(!rd || !rd._drawing || this._empty()) return;
+    const ctx = rd._ctx, pt = this._point, s = this._radius, o = this.options;
+    const len = s * 1.35, w = Math.max(3, s * 0.62);
+    ctx.save();
+    ctx.translate(pt.x, pt.y); ctx.rotate(Math.PI / 4);
+    ctx.beginPath();
+    ctx.rect(-len, -w / 2, 2 * len, w);
+    ctx.rect(-w / 2, -len, w, 2 * len);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = o.weight * 2; ctx.strokeStyle = o.color; ctx.stroke();   // bord (blanc, ou jaune si favori)
+    ctx.fillStyle = o.fillColor; ctx.fill();
+    ctx.restore();
+  }
+});
+
 function drawPoints(){
   const r = ptRenderer;
   cluster = L.markerClusterGroup({
@@ -499,8 +519,8 @@ function drawPoints(){
   });
   markers = PN.map((p, i) => {
     const poi = p.kind === 'poi';
-    const m = L.circleMarker([p.lat, p.lon], {renderer:r, radius:poi ? 6 : 8, color:'#fff', weight:2.5,
-      fillColor:poi ? '#2b7de9' : (p.kind === 'zpn' ? '#e8261b' : '#ff5a4e'), fillOpacity:1, bubblingMouseEvents:false});
+    const m = (poi ? L.circleMarker : (ll, o) => new PNMarker(ll, o))([p.lat, p.lon], {renderer:r, radius:poi ? 6 : 8, color:'#fff', weight:poi ? 2.5 : 1.6,
+      fillColor:poi ? '#2b7de9' : (p.kind === 'zpn' ? '#c8102e' : '#e8261b'), fillOpacity:1, bubblingMouseEvents:false});
     m._pnIdx = i;
     return m;
   });
@@ -616,8 +636,10 @@ function drawPkMarks(){
   if(!pkLayer) pkLayer = L.layerGroup().addTo(map);
   pkLayer.clearLayers();
   // Les bornes apparaissent en zoomant (un cran plus tôt qu'au début) : tous les 2 km, puis 1 km, 500 m et 100 m de très près.
-  const z = map.getZoom(); if(z < 12 || !Object.keys(PKD).length) return;
-  const step = z >= 16 ? 100 : z >= 15 ? 500 : z >= 13 ? 1000 : 2000;
+  const z = map.getZoom(); if(z < 8 || !Object.keys(PKD).length) return;
+  // De près : bornes normales ; en dézoomant elles restent, plus petites et plus espacées.
+  const step = z >= 16 ? 100 : z >= 15 ? 500 : z >= 13 ? 1000 : z >= 12 ? 2000 : z >= 11 ? 5000 : z >= 10 ? 10000 : 20000;
+  const sz = z >= 12 ? '' : z >= 10 ? ' s' : ' xs';
   const b = map.getBounds().pad(0.1), seen = new Set(); let n = 0;
   for(const line in PKD){
     if(lineFilter && line !== lineFilter) continue;
@@ -639,7 +661,7 @@ function drawPkMarks(){
           const key = line + ':' + vk + ':' + k; if(seen.has(key)) continue; seen.add(key);
           const km = k % 1000 === 0;
           L.marker([mla, mlo], {interactive:false, keyboard:false,
-            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb ' + vk + (km ? '' : ' h') + '">' + (km ? (k / 1000) : pkFmt(k)) + '<i>' + vl + '</i></span>'})}).addTo(pkLayer);
+            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb ' + vk + (km ? '' : ' h') + sz + '">' + (km ? (k / 1000) : pkFmt(k)) + '<i>' + vl + '</i></span>'})}).addTo(pkLayer);
           n++;
         }
       }
@@ -844,7 +866,8 @@ function updateFavCount(){ const n = Object.values(FAV).filter(f => f.f).length,
 function styleMarker(i){
   const p = PN[i], m = markers[i]; if(!m) return;
   const f = favOf(p);
-  m.setStyle(f && f.f ? {color:'#ffcc33', weight:4} : {color:'#fff', weight:2.5});
+  const poi = PN[i].kind === 'poi';
+  m.setStyle(f && f.f ? {color:'#ffcc33', weight:poi ? 4 : 2.6} : {color:'#fff', weight:poi ? 2.5 : 1.6});
 }
 $('favBtn').onclick = () => {
   if(selected == null) return;
