@@ -2,15 +2,17 @@
 // Mis à jour à distance comme les autres pages : on peut le corriger sans nouvelle APK.
 // 1. Page d'accueil avec un bouton « Se connecter » : on le touche.
 // 2. Formulaire de connexion : on remplit l'identifiant et le mot de passe et on valide.
-// Au plus 2 envois du formulaire et 3 appuis sur « Se connecter » par tranche de 5 minutes, pour ne pas bloquer le compte.
+// Au plus 3 envois du formulaire et 6 appuis sur « Se connecter » à chaque ouverture d'Imajnet, pour ne pas bloquer le compte.
 (function(U, P){
+  // Connexion réussie (on est dans l'application Imajnet) : on remet les compteurs de sécurité à zéro.
+  function resetQuota(){ try { sessionStorage.removeItem('__pn_enter'); sessionStorage.removeItem('__pn_submit'); } catch(e){} }
   // Position du PN choisi : la géolocalisation d'Imajnet (bouton « ma position ») y emmène directement.
   var T = window.__pnTarget;
   if(T && isFinite(T.lat) && isFinite(T.lon) && navigator.geolocation && !navigator.geolocation.__pn){
     var pos = function(){ return {coords:{latitude:T.lat, longitude:T.lon, accuracy:5, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()}; };
     var g = {__pn:1,
-      getCurrentPosition:function(ok){ window.__pnGeoAt = Date.now(); setTimeout(function(){ ok(pos()); }, 50); },
-      watchPosition:function(ok){ window.__pnGeoAt = Date.now(); setTimeout(function(){ ok(pos()); }, 50); return 1; },
+      getCurrentPosition:function(ok){ window.__pnGeoAt = Date.now(); resetQuota(); setTimeout(function(){ ok(pos()); }, 50); },
+      watchPosition:function(ok){ window.__pnGeoAt = Date.now(); resetQuota(); setTimeout(function(){ ok(pos()); }, 50); return 1; },
       clearWatch:function(){}};
     try { Object.defineProperty(navigator, 'geolocation', {configurable:true, get:function(){ return g; }}); } catch(e){}
   }
@@ -20,10 +22,10 @@
   function txt(e){ return ((e.textContent || '') + ' ' + (e.value || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '')).replace(/\s+/g, ' ').trim(); }
   function quota(k, max){
     try {
-      var o = JSON.parse(localStorage.getItem('__pn_' + k) || '{}');
+      var o = JSON.parse(sessionStorage.getItem('__pn_' + k) || '{}');
       if(!o.t || Date.now() - o.t > 5 * 60 * 1000) o = {t:Date.now(), n:0};
       if(o.n >= max) return false;
-      o.n++; localStorage.setItem('__pn_' + k, JSON.stringify(o)); return true;
+      o.n++; sessionStorage.setItem('__pn_' + k, JSON.stringify(o)); return true;
     } catch(e){ return true; }
   }
   function set(e, v){
@@ -39,7 +41,7 @@
     us = us || ins[0];
     if(us && !us.value) set(us, U);
     if(!pw.value) set(pw, P);
-    if(!quota('submit', 2)) return;
+    if(!quota('submit', 3)) return;
     setTimeout(function(){
       var scope = pw.form || document;
       var b = [].filter.call(scope.querySelectorAll('button,input[type=submit],[role=button],a'), vis);
@@ -57,7 +59,7 @@
     var btn = [].filter.call(document.querySelectorAll('a,button,[role=button]'), function(e){
       return vis(e) && /^(se connecter|connexion|me connecter|login|log in|sign in|accéder|acceder)( à imajnet)?$/i.test(txt(e));
     })[0];
-    if(btn && quota('enter', 3)){ done = true; btn.removeAttribute('target'); btn.click(); setTimeout(function(){ done = false; window.__pnLogin = 1; tick(); }, 1500); return; }
+    if(btn && quota('enter', 6)){ done = true; btn.removeAttribute('target'); btn.click(); setTimeout(function(){ done = false; window.__pnLogin = 1; tick(); }, 1500); return; }
     setTimeout(tick, 500);
   }
   if(U && P) tick();
@@ -177,7 +179,8 @@
     };
     var finish = function(){
       if(Date.now() - t1 > 40000){ hideOv(); return; }
-      if(document.querySelector('input[type=password]') && Date.now() - t1 > 12000){ hideOv(); return; }   // connexion à faire : on montre la page
+      var stuck = document.querySelector('input[type=password]') || [].some.call(document.querySelectorAll('a,button'), function(e){ return vis(e) && /^se connecter$/i.test((e.textContent || '').trim()); });
+      if(stuck && Date.now() - t1 > 20000){ hideOv(); return; }   // connexion automatique impossible : on montre la page
       if((window.__pnGeoAt || 0) > t1){ setTimeout(function(){ expand(); setTimeout(hideOv, 1200); }, 1800); return; }
       setTimeout(finish, 400);
     };
