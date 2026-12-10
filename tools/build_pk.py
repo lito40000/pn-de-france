@@ -157,6 +157,7 @@ for ft in feats:
 
 # Portions de ligne en service (SNCF Réseau « lignes par statut ») : on ne garde que les portions exploitées.
 in_service = None
+listed = set()
 if STATUT:
     try:
         import csv
@@ -174,6 +175,7 @@ if STATUT:
         for r in rows:
             st = (r.get(ks) or "").strip()
             vals[st] = vals.get(st, 0) + 1
+            listed.add((r.get(kl) or "").strip().zfill(6))
             if not re.search(r"exploit", st, re.I) or re.search(r"non ?exploit|plus exploit", st, re.I):
                 continue
             d, e = pk_m(r.get(kd)), pk_m(r.get(kf))
@@ -193,6 +195,8 @@ if STATUT:
 def service_runs(line, pts_pk):
     """Découpe un tronçon en morceaux en service (indices consécutifs)."""
     if in_service is None:
+        return [(0, len(pts_pk))]
+    if line not in listed:          # ligne absente du fichier des statuts : on la garde
         return [(0, len(pts_pk))]
     rng = in_service.get(line)
     if not rng:
