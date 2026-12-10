@@ -663,9 +663,16 @@ function pkCellsFor(line, pk){
 const pkFmt = m => { const neg = m < 0; m = Math.abs(Math.round(m)); return (neg ? '-' : '') + Math.floor(m / 1000) + '+' + String(m % 1000).padStart(3, '0'); };
 const mPerLon = lat => 111320 * Math.cos(lat * Math.PI / 180);
 /** PK le plus proche d'un point : {line, v, pk, d} (d en m), ou null au-delà de max m. */
-function pkNear(lat, lon, max, only, raw){
+// Voie de référence d'une ligne : voie 1 (ou voie unique). Les bornes et les PK affichés viennent d'elle seule,
+// pour qu'une même ligne ne montre jamais deux PK différents côte à côte (les tracés SNCF des voies 1 et 2
+// ne donnent pas toujours le même PK au même endroit).
+const PK_REF = /^(v?1|unique|u|vu)$/i;
+const pkHasRef = line => (PKD[line] || []).some(sg => PK_REF.test(sg.v));
+const pkIsRef = (line, sg) => pkHasRef(line) ? PK_REF.test(sg.v) : true;
+function pkNear(lat, lon, max, only, raw, refOnly){
   let best = null; const kx = mPerLon(lat), ky = 110540, dg = max / 80000 + .002;
   for(const line in PKD) for(const sg of (only && line !== only ? [] : PKD[line])){
+    if(refOnly && !pkIsRef(line, sg)) continue;
     const a = sg.p, bb = sg.bb;
     if(bb && (lat < bb[0] - dg || lat > bb[2] + dg || lon < bb[1] - dg * 1.5 || lon > bb[3] + dg * 1.5)) continue;
     for(let i = 0; i + 5 < a.length; i += 3){
@@ -674,8 +681,12 @@ function pkNear(lat, lon, max, only, raw){
       const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
       const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
       const d = Math.hypot(ax + t * dx, ay + t * dy);
-      if(d <= max && (!best || d < best.d)){ const p1 = raw ? sg.r[i / 3] : a[i + 2], p2 = raw ? sg.r[i / 3 + 1] : a[i + 5]; best = {line, v:sg.v, pk:p1 + t * (p2 - p1), d}; }
+      if(d <= max && (!best || d < best.d)){ const p1 = raw ? sg.r[i / 3] : a[i + 2], p2 = raw ? sg.r[i / 3 + 1] : a[i + 5]; best = {line, v:sg.v, pk:p1 + t * (p2 - p1), d, ref:pkIsRef(line, sg)}; }
     }
+  }
+  if(best && !best.ref && !refOnly && !raw){   // touché sur une autre voie : PK lu sur la voie de référence voisine
+    const r = pkNear(lat, lon, 40, best.line, false, true);
+    if(r) best.pk = r.pk;
   }
   return best;
 }
@@ -693,7 +704,7 @@ function applyZone(lines){
       if(String(x[4] || '') !== line) continue;
       const m = /PK\s*(-?\d{1,3})(?:[.,+](\d{1,3}))?(?!\d)/i.exec(x[0] + ' ' + (x[1] || '')); if(!m) continue;   // « PK 262 », « PK 261.300 »
       const truePk = (+m[1]) * 1000 + +(m[2] || '0').padEnd(3, '0');
-      const k = pkNear(x[2] / 1e5, x[3] / 1e5, 80, line, true); if(!k) continue;
+      const k = pkNear(x[2] / 1e5, x[3] / 1e5, 80, line, true, true); if(!k) continue;   // projeté sur la voie de référence
       const diff = truePk - k.pk; if(Math.abs(diff) > 400) continue;
       A.push([k.pk, diff]);
     }
@@ -739,11 +750,15 @@ function drawPkMarks(){
   const z = map.getZoom(); if(z < 14 || (!PK_TILES && !Object.keys(PKD).length)) return;
   const step = z >= 16 ? 100 : z >= 15 ? 500 : 1000;
   const sz = '';
-  const b = map.getBounds().pad(0.1), seen = new Set(); let n = 0;
+  const b = map.getBounds().pad(0.1), seen = new Set(), placed = []; let n = 0;
   if(PK_TILES){ const miss = pkCellsBounds(b).filter(k => !PKCELLS[k]); if(miss.length) pkLoad(miss, () => drawPkMarks()); }
-  for(const line in PKD){
-    if(!onLine(line)) continue;
+  // Deux lignes sur le même tracé (embranchement, voies parallèles) ont chacune leurs PK : on n'affiche qu'une seule
+  // série à un endroit donné — d'abord la ligne choisie, sinon la ligne principale (la plus longue).
+  const pkLen = l => (PKD[l] || []).reduce((t, sg) => t + (pkIsRef(l, sg) ? sg.p.length : 0), 0);
+  const order = Object.keys(PKD).filter(onLine).sort((x, y) => (lineFilter ? (lineGroup(lineFilter).includes(y) ? 1 : 0) - (lineGroup(lineFilter).includes(x) ? 1 : 0) : 0) || pkLen(y) - pkLen(x));
+  for(const line of order){
     for(const sg of PKD[line]){
+      if(!pkIsRef(line, sg)) continue;          // bornes uniquement sur la voie de référence
       const a = sg.p, bb = sg.bb;
       if(bb && (bb[2] < b.getSouth() || bb[0] > b.getNorth() || bb[3] < b.getWest() || bb[1] > b.getEast())) continue;
       for(let i = 0; i + 5 < a.length && n < 600; i += 3){
@@ -755,7 +770,10 @@ function drawPkMarks(){
           const t = p2 === p1 ? 0 : (k - p1) / (p2 - p1);
           const mla = la + t * (lb - la), mlo = lo + t * (lob - lo);
           if(!b.contains([mla, mlo])) continue;   // borne hors de l'écran
-          const key = line + ':' + k; if(seen.has(key)) continue; seen.add(key);   // une seule borne par PK
+          const key = line + ':' + k; if(seen.has(key)) continue;
+          const cp = map.latLngToContainerPoint([mla, mlo]);
+          if(placed.some(q => q.l !== line && Math.abs(q.x - cp.x) < 60 && Math.abs(q.y - cp.y) < 60)) continue;   // une autre ligne a déjà sa borne ici
+          seen.add(key); placed.push({x:cp.x, y:cp.y, l:line});   // une seule borne par PK
           const km = k % 1000 === 0;
           // Étiquette perpendiculaire à la voie : un trait coupe la voie pile au PK, le texte part de ce trait.
           const dxv = (lob - lo) * Math.cos(mla * Math.PI / 180), dyv = -(lb - la);

@@ -27,6 +27,12 @@ if "--anchors-csv" in args:
     i = args.index("--anchors-csv"); ANCH_CSV = args[i + 1]; del args[i:i + 2]
 OSM = None
 TILES = None
+STATUT = None
+if "--statut" in args:
+    i = args.index("--statut"); STATUT = args[i + 1]; del args[i:i + 2]
+    import os as _os
+    if not _os.path.exists(STATUT) or _os.path.getsize(STATUT) < 100:
+        STATUT = None
 if "--tiles" in args:
     i = args.index("--tiles"); TILES = args[i + 1]; del args[i:i + 2]
 if "--osm" in args:
@@ -149,8 +155,71 @@ for ft in feats:
         lines_in.add(line)
     segs.append((line, str(pr.get(K_VOIE) or ""), d, e, pts))
 
+# Portions de ligne en service (SNCF Réseau « lignes par statut ») : on ne garde que les portions exploitées.
+in_service = None
+if STATUT:
+    try:
+        import csv
+        in_service = {}
+        with open(STATUT, encoding="utf-8-sig") as f:
+            rows = list(csv.DictReader(f, delimiter=";"))
+        if rows:
+            print("PK : statuts, champs =", list(rows[0].keys())[:12])
+        kl = next((k for k in rows[0] if re.fullmatch(r"code_?ligne", k, re.I)), None) if rows else None
+        ks = next((k for k in rows[0] if re.search(r"statut", k, re.I)), None) if rows else None
+        kd = next((k for k in rows[0] if re.fullmatch(r"pkd|pk_?d(e|é)but.*", k, re.I)), None) if rows else None
+        kf = next((k for k in rows[0] if re.fullmatch(r"pkf|pk_?fin.*", k, re.I)), None) if rows else None
+        vals = {}
+        for r in rows:
+            st = (r.get(ks) or "").strip()
+            vals[st] = vals.get(st, 0) + 1
+            if not re.search(r"exploit", st, re.I) or re.search(r"non ?exploit|plus exploit", st, re.I):
+                continue
+            d, e = pk_m(r.get(kd)), pk_m(r.get(kf))
+            line = (r.get(kl) or "").strip().zfill(6)
+            if d is not None and e is not None:
+                in_service.setdefault(line, []).append((min(d, e) - 300, max(d, e) + 300))
+        print("PK : statuts trouvés =", vals)
+        print(f"PK : {len(in_service)} lignes (ou portions) en service")
+        if not in_service:
+            in_service = None
+    except Exception as e:
+        print("PK : statuts illisibles :", e)
+        in_service = None
+
+
+def service_runs(line, pts_pk):
+    """Découpe un tronçon en morceaux en service (indices consécutifs)."""
+    if in_service is None:
+        return [(0, len(pts_pk))]
+    rng = in_service.get(line)
+    if not rng:
+        return []
+    runs, start = [], None
+    for i, pk in enumerate(pts_pk):
+        ok = any(a <= pk <= b for a, b in rng)
+        if ok and start is None:
+            start = i
+        if not ok and start is not None:
+            runs.append((start, i)); start = None
+    if start is not None:
+        runs.append((start, len(pts_pk)))
+    return [r for r in runs if r[1] - r[0] >= 2]
+
+
 out = {}
 n_pts = 0
+n_cut = 0
+
+
+def add_seg(out, line, voie, withpk):
+    global n_pts
+    sm = simplify(withpk)
+    flat = []
+    for lon, lat, pk in sm:
+        flat += [round(lat * 1e5), round(lon * 1e5), round(pk)]
+    out.setdefault(line, []).append({"v": voie, "p": flat})
+    n_pts += len(sm)
 for line, voie, d, e, pts in segs:
     if line not in lines_in:
         continue
@@ -160,12 +229,12 @@ for line, voie, d, e, pts in segs:
     L = cum[-1] or 1.0
     # Le tracé peut être dans le sens des PK croissants ou décroissants : on suit l'ordre donné (d -> e).
     withpk = [[p[0], p[1], d + (e - d) * c / L] for p, c in zip(pts, cum)]
-    s = simplify(withpk)
-    flat = []
-    for lon, lat, pk in s:
-        flat += [round(lat * 1e5), round(lon * 1e5), round(pk)]
-    out.setdefault(line, []).append({"v": voie, "p": flat})
-    n_pts += len(s)
+    runs = service_runs(line, [w[2] for w in withpk])
+    if len(runs) != 1 or runs[0] != (0, len(withpk)):
+        n_cut += 1
+    for r0, r1 in runs:
+        add_seg(out, line, voie, withpk[r0:r1])
+print(f"PK : {n_cut} tronçons coupés ou retirés car hors service")
 
 
 def load_anchors(out, anchors_path, csv_path):
@@ -233,70 +302,117 @@ def load_anchors(out, anchors_path, csv_path):
     return per
 
 
+def seg_bbox(sg):
+    a = sg["p"]
+    las, los = a[0::3], a[1::3]
+    return (min(las) / 1e5, min(los) / 1e5, max(las) / 1e5, max(los) / 1e5)
+
+
+def project(sg, lat, lon, maxd):
+    """PK calculé du point le plus proche sur CE tronçon (et sa distance), ou None au-delà de maxd m."""
+    kx, ky = 111320 * math.cos(math.radians(lat)), 110540
+    a, best = sg["p"], None
+    for i in range(0, len(a) - 5, 3):
+        ax, ay = (a[i + 1] / 1e5 - lon) * kx, (a[i] / 1e5 - lat) * ky
+        bx, by = (a[i + 4] / 1e5 - lon) * kx, (a[i + 3] / 1e5 - lat) * ky
+        if (min(abs(ax), abs(bx)) > maxd and ax * bx > 0) or (min(abs(ay), abs(by)) > maxd and ay * by > 0):
+            continue
+        dx, dy = bx - ax, by - ay
+        L2 = dx * dx + dy * dy
+        t = max(0.0, min(1.0, -(ax * dx + ay * dy) / L2)) if L2 else 0.0
+        dd = math.hypot(ax + t * dx, ay + t * dy)
+        if dd <= maxd and (best is None or dd < best[0]):
+            best = (dd, a[i + 2] + t * (a[i + 5] - a[i + 2]))
+    return best
+
+
+def consistency(out, label):
+    """Contrôle : sur une même ligne, les voies 1 et 2 (côte à côte) doivent donner le même PK."""
+    n = bad = 0
+    worst = {}
+    for line, segs in out.items():
+        main = [sg for sg in segs if re.fullmatch(r"(v?1|v?2|unique|u|vu)", sg["v"], re.I)]
+        for sg in main:
+            others = [o for o in main if o is not sg and o["v"] != sg["v"]]
+            if not others:
+                continue
+            a = sg["p"]
+            for i in range(0, len(a), 15):
+                lat, lon = a[i] / 1e5, a[i + 1] / 1e5
+                best = None
+                for o in others:
+                    r = project(o, lat, lon, 12)
+                    if r and (best is None or r[0] < best[0]):
+                        best = r
+                if best:
+                    n += 1
+                    d = abs(best[1] - a[i + 2])
+                    if d > 50:
+                        bad += 1
+                        worst[line] = max(worst.get(line, 0), d)
+    top = sorted(worst.items(), key=lambda x: -x[1])[:8]
+    print(f"PK : contrôle {label} : {bad} écarts > 50 m entre voies 1 et 2 sur {n} points comparés ; pires lignes : " + ", ".join(f"{l} ({d:.0f} m)" for l, d in top))
+
+
 def calibrate(out, anchors_path, csv_path=None):
-    """Recalage sur les PN : correction (vrai PK - PK calculé) interpolée le long de chaque ligne."""
+    """
+    Recalage sur les PN, TRONÇON PAR TRONÇON : chaque voie (V1, V2, voie unique…) est corrigée avec les PN
+    qui la touchent, pour que les PK des deux voies d'une même ligne restent d'accord entre eux.
+    (Un tronçon SNCF peut faire 200 km : le PK interpolé à la longueur y dérive de plusieurs centaines de mètres.)
+    """
     per = load_anchors(out, anchors_path, csv_path)
     tot = 0
     for line, pns in per.items():
-        segs = out[line]
-        pairs = []
-        for lat, lon, true in pns:
-            kx, ky = 111320 * math.cos(math.radians(lat)), 110540
-            best = None
-            for sg in segs:
-                a = sg["p"]
-                for i in range(0, len(a) - 5, 3):
-                    ax, ay = (a[i + 1] / 1e5 - lon) * kx, (a[i] / 1e5 - lat) * ky
-                    bx, by = (a[i + 4] / 1e5 - lon) * kx, (a[i + 3] / 1e5 - lat) * ky
-                    if min(abs(ax), abs(bx)) > 2000 and ax * bx > 0:
-                        continue
-                    dx, dy = bx - ax, by - ay
-                    L2 = dx * dx + dy * dy
-                    t = max(0.0, min(1.0, -(ax * dx + ay * dy) / L2)) if L2 else 0.0
-                    dd = math.hypot(ax + t * dx, ay + t * dy)
-                    if dd <= 60 and (best is None or dd < best[0]):
-                        best = (dd, a[i + 2] + t * (a[i + 5] - a[i + 2]))
-            if best:
-                pairs.append((best[1], true - best[1]))
-        if len(pairs) < 2:
-            continue
-        pairs.sort()
-        # écarts aberrants (PN mal placé, autre voie) : on écarte ceux trop loin de la médiane de leurs voisins
-        good = []
-        for i, (c, df) in enumerate(pairs):
-            nb = sorted(x[1] for x in pairs[max(0, i - 3):i + 4])
-            if abs(df - nb[len(nb) // 2]) <= 80:
-                good.append((c, df))
-        if len(good) < 2:
-            continue
-        cs = [g[0] for g in good]
-        def corr(c):
-            if c <= cs[0]:
-                return good[0][1]
-            if c >= cs[-1]:
-                return good[-1][1]
-            lo_, hi = 0, len(cs) - 1
-            while hi - lo_ > 1:
-                mid = (lo_ + hi) // 2
-                if cs[mid] <= c: lo_ = mid
-                else: hi = mid
-            t = (c - cs[lo_]) / ((cs[hi] - cs[lo_]) or 1)
-            return good[lo_][1] + t * (good[hi][1] - good[lo_][1])
-        for sg in segs:
+        for sg in out[line]:
+            bb = seg_bbox(sg)
+            pairs = []
+            for lat, lon, true in pns:
+                if lat < bb[0] - .001 or lat > bb[2] + .001 or lon < bb[1] - .0015 or lon > bb[3] + .0015:
+                    continue
+                r = project(sg, lat, lon, 60)
+                if r:
+                    pairs.append((r[1], true - r[1]))
+            if not pairs:
+                continue
+            pairs.sort()
+            # écarts aberrants (PN mal placé, autre voie) : on écarte ceux trop loin de la médiane de leurs voisins
+            good = []
+            for i, (c, df) in enumerate(pairs):
+                nb = sorted(x[1] for x in pairs[max(0, i - 3):i + 4])
+                if len(pairs) < 3 or abs(df - nb[len(nb) // 2]) <= 80:
+                    good.append((c, df))
+            if not good:
+                continue
+            cs = [g[0] for g in good]
+            def corr(c, good=good, cs=cs):
+                if c <= cs[0]:
+                    return good[0][1]
+                if c >= cs[-1]:
+                    return good[-1][1]
+                lo_, hi = 0, len(cs) - 1
+                while hi - lo_ > 1:
+                    mid = (lo_ + hi) // 2
+                    if cs[mid] <= c: lo_ = mid
+                    else: hi = mid
+                t = (c - cs[lo_]) / ((cs[hi] - cs[lo_]) or 1)
+                return good[lo_][1] + t * (good[hi][1] - good[lo_][1])
             a = sg["p"]
             for i in range(2, len(a), 3):
                 a[i] = round(a[i] + corr(a[i]))
-        tot += len(good)
-        if line in ("650000", "656000"):
-            print(f"PK : {line} recalée sur {len(good)} PN (écart avant : médiane {sorted(abs(g[1]) for g in good)[len(good)//2]:.0f} m)")
-    print(f"PK : recalage sur {tot} PN au total")
+            tot += len(good)
+            if line in ("650000", "656000", "655000") and re.fullmatch(r"v?1|unique", sg["v"], re.I):
+                print(f"PK : {line} voie {sg['v']} recalée sur {len(good)} PN (écart avant : médiane {sorted(abs(g[1]) for g in good)[len(good)//2]:.0f} m)")
+    print(f"PK : recalage sur {tot} PN×voies au total")
 
 
+consistency(out, "avant recalage")
 if ANCH or ANCH_CSV:
     try:
         calibrate(out, ANCH, ANCH_CSV)
     except Exception as e:
+        import traceback; traceback.print_exc()
         print("PK : recalage impossible :", e)
+consistency(out, "après recalage")
 
 # pk.js : le Sud-Ouest d'un bloc (anciennes versions de l'appli)
 def in_sw(sg):
