@@ -64,6 +64,17 @@
   }
   if(U && P) tick();
 
+  // Touche maintenue : une photo tout de suite, puis défilement qui accélère jusqu'à ~10 photos/s (comme un train).
+  var HOLD = {first:350, start:220, min:100, accel:0.85};
+  var holdT = null, holdDir = 0;
+  window.__pnHold = function(dir){
+    clearTimeout(holdT); holdDir = dir;
+    if(!dir) return;
+    window.__pnStep(dir);
+    var delay = HOLD.start;
+    var loop = function(){ if(holdDir !== dir) return; window.__pnStep(dir); delay = Math.max(HOLD.min, delay * HOLD.accel); holdT = setTimeout(loop, delay); };
+    holdT = setTimeout(loop, HOLD.first);
+  };
   // Boutons de volume (appli Android) : +1 avance d'une photo, -1 recule.
   // On touche les flèches rondes ↑ / ↓ en bas à gauche de la photo ; sinon flèches du clavier.
   window.__pnStep = function(dir){

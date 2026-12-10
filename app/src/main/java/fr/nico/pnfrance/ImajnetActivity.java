@@ -139,19 +139,13 @@ public class ImajnetActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
-    // Boutons de volume : + avance d'une photo, - recule ; appui long = avance / recule en continu.
-    private final android.os.Handler keyLoop = new android.os.Handler(android.os.Looper.getMainLooper());
+    // Boutons de volume : + avance, - recule ; maintenu = défile de plus en plus vite (comme un train).
+    // Le rythme est réglé dans imajnet-login.js (__pnHold), mis à jour à distance.
     private int stepDir = 0;
-    private final Runnable stepRun = new Runnable() {
-        @Override public void run() {
-            if (stepDir == 0) return;
-            step(stepDir);
-            keyLoop.postDelayed(this, 450);
-        }
-    };
 
-    private void step(int dir) {
-        if (web != null) web.evaluateJavascript("window.__pnStep&&window.__pnStep(" + dir + ")", null);
+    private void hold(int dir) {
+        stepDir = dir;
+        if (web != null) web.evaluateJavascript("window.__pnHold?window.__pnHold(" + dir + "):(" + dir + "&&window.__pnStep&&window.__pnStep(" + dir + "))", null);
     }
 
     /** Les touches de volume passent par ici avant la page (la WebView pourrait sinon les garder). */
@@ -170,12 +164,7 @@ public class ImajnetActivity extends Activity {
     public boolean onKeyDown(int code, android.view.KeyEvent ev) {
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
             int dir = code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
-            if (ev.getRepeatCount() == 0) {
-                stepDir = dir;
-                step(dir);
-                keyLoop.removeCallbacks(stepRun);
-                keyLoop.postDelayed(stepRun, 600);
-            }
+            if (ev.getRepeatCount() == 0 || stepDir != dir) hold(dir);
             return true;
         }
         return super.onKeyDown(code, ev);
@@ -184,8 +173,7 @@ public class ImajnetActivity extends Activity {
     @Override
     public boolean onKeyUp(int code, android.view.KeyEvent ev) {
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
-            stepDir = 0;
-            keyLoop.removeCallbacks(stepRun);
+            hold(0);
             return true;
         }
         return super.onKeyUp(code, ev);
@@ -194,8 +182,7 @@ public class ImajnetActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        stepDir = 0;
-        keyLoop.removeCallbacks(stepRun);
+        if (stepDir != 0) hold(0);
         CookieManager.getInstance().flush();
     }
 
