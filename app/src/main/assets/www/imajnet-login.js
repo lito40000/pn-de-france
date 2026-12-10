@@ -364,7 +364,7 @@
       ov.onclick = hideOv;
       document.body.appendChild(ov);
     };
-    var hideOv = function(){ if(ov){ ov.remove(); ov = null; } };
+    var hideOv = function(){ if(ov){ ov.remove(); ov = null; } setTimeout(tryBig, 300); };
     var photoPane = function(){
       var W = innerWidth, H = innerHeight, best = null;
       var all = document.body.getElementsByTagName('*');
@@ -401,11 +401,23 @@
       if(document.getElementById('__pnMapBtn')){ st.disabled = false; document.getElementById('__pnMapBtn').textContent = '🗺️ Carte'; return true; }
       var b = document.createElement('button'); b.id = '__pnMapBtn'; b.textContent = '🗺️ Carte';
       b.style.cssText = 'position:fixed;right:12px;top:12px;z-index:2147483600;padding:9px 13px;border-radius:12px;border:0;background:#141f29e6;color:#fff;font:700 14px system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.4)';
-      b.onclick = function(){ big = !big; st.disabled = !big; b.textContent = big ? '🗺️ Carte' : '📷 Plein écran'; for(var k = 1; k < 4; k++) setTimeout(function(){ dispatchEvent(new Event('resize')); }, k * 150); };
+      b.onclick = function(){ big = !big; bigWanted = big; st.disabled = !big; b.textContent = big ? '🗺️ Carte' : '📷 Plein écran'; for(var k = 1; k < 4; k++) setTimeout(function(){ dispatchEvent(new Event('resize')); }, k * 150); };
       document.body.appendChild(b);
       for(var k = 1; k < 6; k++) setTimeout(function(){ dispatchEvent(new Event('resize')); }, k * 200);
       return true;
     };
+    // Plein écran de la photo : remis tout seul si Imajnet redessine sa page (sauf si on a choisi « Carte »).
+    var bigWanted = true;
+    var tryBig = function(){
+      if(!bigWanted || ov || !window.__pnGeoAt) return;
+      if(document.querySelector('input[type=password]')) return;
+      var st = document.getElementById('__pnBigCss'), on = document.querySelector('[data-pn-big]');
+      if(on && st && !st.disabled && on.getBoundingClientRect().top < 5) return;   // déjà en grand
+      if(on) on.removeAttribute('data-pn-big');
+      if(st) st.disabled = true;                                                  // on remesure la zone photo en vue normale
+      if(!expand() && st && on){ on.setAttribute('data-pn-big', '1'); st.disabled = false; }
+    };
+    setInterval(tryBig, 1500);
     var finish = function(){
       if(Date.now() - t1 > 40000){ hideOv(); return; }
       var stuck = document.querySelector('input[type=password]') || [].some.call(document.querySelectorAll('a,button'), function(e){ return vis(e) && /^se connecter$/i.test((e.textContent || '').trim()); });
