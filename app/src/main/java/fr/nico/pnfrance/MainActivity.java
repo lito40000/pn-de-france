@@ -107,6 +107,12 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> startActivity(ImajnetActivity.intent(MainActivity.this, url, user, pass)));
         }
 
+        /** Préchargement d'Imajnet en arrière-plan (connexion faite d'avance). */
+        @JavascriptInterface
+        public void prewarm(String user, String pass) {
+            runOnUiThread(() -> ImajnetActivity.prewarm(MainActivity.this, user, pass));
+        }
+
         /** Idem, en plaçant la « position » vue par Imajnet sur le PN choisi. */
         @JavascriptInterface
         public void openAt(String url, String user, String pass, double lat, double lon) {

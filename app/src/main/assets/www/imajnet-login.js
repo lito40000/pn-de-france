@@ -8,12 +8,15 @@
   function resetQuota(){ try { sessionStorage.removeItem('__pn_enter'); sessionStorage.removeItem('__pn_submit'); } catch(e){} }
   // Position du PN choisi : la géolocalisation d'Imajnet (bouton « ma position ») y emmène directement.
   var T = window.__pnTarget;
-  if(T && isFinite(T.lat) && isFinite(T.lon) && navigator.geolocation && !navigator.geolocation.__pn){
-    var pos = function(){ var X = window.__pnTarget || T; return {coords:{latitude:X.lat, longitude:X.lon, accuracy:5, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()}; };
+  // (Installé même sans point, page préchargée : sans point visé, on laisse passer la vraie position.)
+  if(navigator.geolocation && !navigator.geolocation.__pn){
+    var orig = navigator.geolocation;
+    var has = function(){ var X = window.__pnTarget; return X && isFinite(X.lat) && isFinite(X.lon); };
+    var pos = function(){ var X = window.__pnTarget; return {coords:{latitude:X.lat, longitude:X.lon, accuracy:5, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()}; };
     var g = {__pn:1,
-      getCurrentPosition:function(ok){ window.__pnGeoAt = Date.now(); resetQuota(); setTimeout(function(){ ok(pos()); }, 50); },
-      watchPosition:function(ok){ window.__pnGeoAt = Date.now(); resetQuota(); (window.__pnWatch = window.__pnWatch || []).push(ok); setTimeout(function(){ ok(pos()); }, 50); return 1; },
-      clearWatch:function(){}};
+      getCurrentPosition:function(ok, err, opt){ if(!has()) return orig.getCurrentPosition(ok, err, opt); window.__pnGeoAt = Date.now(); resetQuota(); setTimeout(function(){ ok(pos()); }, 50); },
+      watchPosition:function(ok, err, opt){ (window.__pnWatch = window.__pnWatch || []).push(ok); if(!has()) return orig.watchPosition(ok, err, opt); window.__pnGeoAt = Date.now(); resetQuota(); setTimeout(function(){ ok(pos()); }, 50); return 1; },
+      clearWatch:function(id){ try { orig.clearWatch(id); } catch(e){} }};
     try { Object.defineProperty(navigator, 'geolocation', {configurable:true, get:function(){ return g; }}); } catch(e){}
   }
   if(window.__pnLogin) return; window.__pnLogin = 1;
@@ -277,7 +280,7 @@
   };
 
   // Appui automatique sur le bouton de géolocalisation d'Imajnet : la vue part directement sur le point choisi.
-  if(T && !window.__pnLocate){
+  if(!window.__pnLocate){
     window.__pnLocate = 1;
     var t1 = Date.now();
     var GEO = /geoloc|locate\b|locate-|locatebtn|my-?pos|mylocation|my-location|gps|crosshair|center-?me|recenter|ma position|localiser|me localiser/i;
@@ -348,7 +351,7 @@
         setTimeout(function(){ if((window.__pnGeoAt || 0) <= t1) bad.push(b); locate(); }, 2500);   // pas de géolocalisation : mauvais bouton
       }, tries === 1 ? 900 : 300);
     };
-    setTimeout(locate, 300);
+    if(T) setTimeout(locate, 300);
 
     // Écran de chargement pendant l'appui automatique, puis la photo des rails en plein écran.
     var ov = null;
@@ -438,6 +441,6 @@
       finish();
     };
     var waitBody = function(){ if(document.body){ showOv(); finish(); } else setTimeout(waitBody, 100); };
-    waitBody();
+    if(T) waitBody();
   }
 })

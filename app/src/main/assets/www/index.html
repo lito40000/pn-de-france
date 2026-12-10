@@ -437,6 +437,14 @@ $('openMenu').addEventListener('click', () => {
   $('verInfo').textContent = m ? 'Version 1.' + m[1] + (pg ? ' · pages ' + pg[1].trim().replace(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d).*/, '$3/$2 $4') : '') : 'Version : appli web';
 });
 $('vIJT').addEventListener('click', openImajInApp);
+// Dès qu'une fiche s'ouvre : Imajnet est ouvert et connecté en arrière-plan (une fois), pour être prêt au moment du clic.
+function prewarmImaj(){
+  if(window.__ijWarm || !window.PNImaj || !PNImaj.prewarm) return;
+  let l = {}; try { l = JSON.parse(localStorage.getItem('imajnet.login')) || {}; } catch(e){}
+  if(!l.u || !l.p) return;
+  window.__ijWarm = 1;
+  setTimeout(() => { try { PNImaj.prewarm(l.u, l.p); } catch(e){} }, 600);
+}
 // Vignette (vue satellite centrée sur le point) qui ouvre Imajnet à cet endroit.
 function ijThumb(lat, lon){
   const box = $('ijTiles'), w = box.offsetWidth || 340, h = box.offsetHeight || 112, z = 19, T = 128, W = T * Math.pow(2, z);
@@ -593,6 +601,7 @@ function openSheet(i){
   $('more').classList.toggle('open', moreOpen); $('moreBtn').textContent = moreOpen ? 'Masquer les infos ▴' : 'Infos et notes ▾';
   $('sheet').classList.add('open');
   ijThumb(p.lat, p.lon);
+  prewarmImaj();
   const sh = $('sheet').firstElementChild.offsetHeight;
   $('ctrls').style.bottom = 'calc(' + (sh + 36) + 'px + var(--safe-b))';
   $('ctrls').style.visibility = (innerHeight - sh - 36 < 330) ? 'hidden' : '';

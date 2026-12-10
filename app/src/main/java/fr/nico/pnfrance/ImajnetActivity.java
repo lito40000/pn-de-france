@@ -38,19 +38,102 @@ public class ImajnetActivity extends Activity {
             if (url != null && url.startsWith("https://")) app.getSharedPreferences("imajnet", MODE_PRIVATE).edit().putString("app", url).apply();
         }
     }
-    private String user = "", pass = "";
-    private double lat = Double.NaN, lon = Double.NaN;
+    // Identifiants et point visé : partagés par la page gardée (même quand elle a été préchargée sans écran).
+    private static String sUser = "", sPass = "";
+    private static double sLat = Double.NaN, sLon = Double.NaN;
+    private static boolean sPendingRelocate = false;
+    static final String HOME = "https://www.imajnet.net/fr/";
+
+    /** Crée (une seule fois) la page Imajnet, avec la connexion automatique branchée. */
+    private static WebView ensureWeb(android.content.Context base) {
+        if (sWeb != null) return sWeb;
+        sCtx = new android.content.MutableContextWrapper(base);
+        final android.content.Context app = base.getApplicationContext();
+        WebView w = new WebView(sCtx);
+        w.setBackgroundColor(Color.WHITE);
+        w.addJavascriptInterface(new NativeBridge(app), "PNImajNative");
+        CookieManager cm = CookieManager.getInstance();
+        cm.setAcceptCookie(true);
+        cm.setAcceptThirdPartyCookies(w, true);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        s.setSupportMultipleWindows(false);   // les liens « nouvelle fenêtre » restent ici
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setGeolocationEnabled(true);
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                String sch = req.getUrl().getScheme();
+                if ("http".equals(sch) || "https".equals(sch)) return false;
+                try { app.startActivity(new Intent(Intent.ACTION_VIEW, req.getUrl()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+                return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String u, android.graphics.Bitmap icon) { autoLogin(app, view); }
+
+            @Override
+            public void onPageFinished(WebView view, String u) {
+                autoLogin(app, view);
+                if (sPendingRelocate) { sPendingRelocate = false; relocate(view, null); }
+                CookieManager.getInstance().flush();
+            }
+        });
+        w.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback cb) {
+                boolean ok = app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        || app.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                cb.invoke(origin, ok, false);
+            }
+        });
+        sWeb = w;
+        return w;
+    }
+
+    private static String startUrl(android.content.Context c, String url) {
+        String saved = c.getSharedPreferences("imajnet", MODE_PRIVATE).getString("app", null);
+        return saved != null ? saved : (url == null || url.isEmpty() ? HOME : url);
+    }
+
+    /**
+     * Préchargement : ouvre et connecte Imajnet en arrière-plan (sans écran) quand une fiche est ouverte,
+     * pour qu'il soit prêt au moment où on touche Imajnet.
+     */
+    static void prewarm(Activity a, String user, String pass) {
+        if (sWeb != null) return;
+        sUser = nz(user); sPass = nz(pass);
+        sLat = Double.NaN; sLon = Double.NaN;
+        WebView w = ensureWeb(a);
+        // Posée derrière la carte (cachée par elle) : elle a une vraie taille et se charge normalement.
+        ViewGroup content = a.findViewById(android.R.id.content);
+        if (content != null) content.addView(w, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        w.loadUrl(startUrl(a, HOME));
+    }
+
+    /** Va au point visé dans la page déjà ouverte ; si elle n'est pas prête, recharge (ou attend la fin du chargement). */
+    private static void relocate(WebView w, String reloadUrl) {
+        String target = Double.isNaN(sLat) || Double.isNaN(sLon) ? "null" : "{lat:" + sLat + ",lon:" + sLon + "}";
+        w.evaluateJavascript("(function(){window.__pnTarget=" + target + ";if(window.__pnTarget&&window.__pnRelocate){window.__pnRelocate();return 'ok'}return window.__pnTarget?'reload':'ok'})()",
+                v -> { if (reloadUrl != null && v != null && v.contains("reload")) w.loadUrl(reloadUrl); });
+    }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Intent in = getIntent();
         String url = in.getStringExtra(EXTRA_URL);
-        if (url == null || url.isEmpty()) url = "https://www.imajnet.net/fr/";
-        user = nz(in.getStringExtra(EXTRA_USER));
-        pass = nz(in.getStringExtra(EXTRA_PASS));
-        lat = in.getDoubleExtra(EXTRA_LAT, Double.NaN);
-        lon = in.getDoubleExtra(EXTRA_LON, Double.NaN);
+        if (url == null || url.isEmpty()) url = HOME;
+        sUser = nz(in.getStringExtra(EXTRA_USER));
+        sPass = nz(in.getStringExtra(EXTRA_PASS));
+        sLat = in.getDoubleExtra(EXTRA_LAT, Double.NaN);
+        sLon = in.getDoubleExtra(EXTRA_LON, Double.NaN);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -76,91 +159,37 @@ public class ImajnetActivity extends Activity {
         root.addView(bar);
 
         boolean reuse = sWeb != null;
-        if (reuse) {
-            web = sWeb;
-            if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
-            sCtx.setBaseContext(this);
-        } else {
-            sCtx = new android.content.MutableContextWrapper(this);
-            web = new WebView(sCtx);
-            web.setBackgroundColor(Color.WHITE);
-            web.addJavascriptInterface(new NativeBridge(getApplicationContext()), "PNImajNative");
-            sWeb = web;
-        }
+        web = ensureWeb(this);
+        if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+        sCtx.setBaseContext(this);
         root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
 
-        CookieManager cm = CookieManager.getInstance();
-        cm.setAcceptCookie(true);
-        cm.setAcceptThirdPartyCookies(web, true);
-
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
-        s.setBuiltInZoomControls(true);
-        s.setDisplayZoomControls(false);
-        s.setSupportMultipleWindows(false);   // les liens « nouvelle fenêtre » restent ici
-        s.setMediaPlaybackRequiresUserGesture(false);
-
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                String sch = req.getUrl().getScheme();
-                if ("http".equals(sch) || "https".equals(sch)) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, req.getUrl())); } catch (Exception ignored) {}
-                return true;
-            }
-
-            @Override
-            public void onPageStarted(WebView view, String u, android.graphics.Bitmap icon) { autoLogin(); }
-
-            @Override
-            public void onPageFinished(WebView view, String u) {
-                autoLogin();
-                CookieManager.getInstance().flush();
-            }
-        });
-
-        web.setWebChromeClient(new android.webkit.WebChromeClient() {
-            @Override
-            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback cb) {
-                boolean ok = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                        || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-                cb.invoke(origin, ok, false);
-            }
-        });
-        s.setGeolocationEnabled(true);
-
-        String saved = getSharedPreferences("imajnet", MODE_PRIVATE).getString("app", null);
-        final String start = (!Double.isNaN(lat) && saved != null) ? saved : url;
-        if (reuse) {
-            // Déjà chargé : on va au nouveau point sans recharger (sinon on recharge).
-            String target = Double.isNaN(lat) || Double.isNaN(lon) ? "null" : "{lat:" + lat + ",lon:" + lon + "}";
-            web.evaluateJavascript("(function(){window.__pnTarget=" + target + ";if(window.__pnTarget&&window.__pnRelocate){window.__pnRelocate();return 'ok'}return window.__pnTarget?'reload':'ok'})()",
-                    v -> { if (v != null && v.contains("reload")) web.loadUrl(start); });
-        } else {
+        final String start = Double.isNaN(sLat) ? url : startUrl(this, url);
+        if (!reuse) {
             web.loadUrl(start);
+        } else if (web.getProgress() < 100) {
+            sPendingRelocate = true;          // préchargement encore en cours : on ira au point à la fin du chargement
+        } else {
+            relocate(web, start);             // déjà prêt : on va juste au point
         }
     }
 
     /** Remplit et valide le formulaire de connexion s'il apparaît (y compris s'il arrive après le chargement). */
-    private void autoLogin() {
-        String code = script();
+    private static void autoLogin(android.content.Context c, WebView w) {
+        String code = script(c);
         if (code == null) return;
-        String target = Double.isNaN(lat) || Double.isNaN(lon) ? "null" : "{lat:" + lat + ",lon:" + lon + "}";
-        String js = "window.__pnTarget=" + target + ";" + code.trim() + "(" + JSONObject.quote(user) + "," + JSONObject.quote(pass) + ");";
-        web.evaluateJavascript(js, null);
+        String target = Double.isNaN(sLat) || Double.isNaN(sLon) ? "null" : "{lat:" + sLat + ",lon:" + sLon + "}";
+        String js = "window.__pnTarget=" + target + ";" + code.trim() + "(" + JSONObject.quote(sUser) + "," + JSONObject.quote(sPass) + ");";
+        w.evaluateJavascript(js, null);
     }
 
     /** Script de connexion : version mise à jour à distance si elle existe, sinon celle de l'APK. */
-    private String script() {
-        java.io.File f = WebUpdater.file(this, "file:///android_asset/www/imajnet-login.js");
+    private static String script(android.content.Context c) {
+        java.io.File f = WebUpdater.file(c, "file:///android_asset/www/imajnet-login.js");
         if (f != null) { String t = WebUpdater.readText(f); if (t != null) return t; }
         try {
-            java.io.InputStream in = getAssets().open("www/imajnet-login.js");
+            java.io.InputStream in = c.getAssets().open("www/imajnet-login.js");
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
