@@ -94,9 +94,10 @@ def simplify(pts, tol=8.0):
 
 props0 = feats[0].get("properties", {}) if feats else {}
 K_LINE = find_key(props0, [r"code_?ligne", r"ligne", r"code_lig.*", r"lig.*code"])
-K_PKD = find_key(props0, [r"pkd", r"pk_?d(e|é)but", r"pk_?deb.*", r"pk_?d", r"pk_?origine", r"pk_?start"])
-K_PKF = find_key(props0, [r"pkf", r"pk_?fin", r"pk_?f", r"pk_?extr.*", r"pk_?end"])
+K_PKD = find_key(props0, [r"pkd", r"pk_?d(e|é)but(_r)?", r"pk_?deb.*", r"pk_?d", r"pk_?origine", r"pk_?start"])
+K_PKF = find_key(props0, [r"pkf", r"pk_?fin(_r)?", r"pk_?f", r"pk_?extr.*", r"pk_?end"])
 K_VOIE = find_key(props0, [r"nom_?voie", r"lib_?voie", r"voie", r"code_?voie"])
+K_TYPE = find_key(props0, [r"type_?voie"])
 print(f"PK : ligne={K_LINE} pk début={K_PKD} pk fin={K_PKF} voie={K_VOIE}")
 if not (K_LINE and K_PKD and K_PKF):
     sys.exit("PK : champs introuvables, pk.js non créé")
@@ -115,6 +116,9 @@ for ft in feats:
     if not g:
         continue
     parts = [g["coordinates"]] if g["type"] == "LineString" else g["coordinates"] if g["type"] == "MultiLineString" else []
+    # Seulement les voies principales (pas les voies de service / de garage), si le type est donné.
+    if K_TYPE and pr.get(K_TYPE) and not str(pr.get(K_TYPE)).upper().startswith("VP"):
+        continue
     line = str(pr.get(K_LINE) or "").strip()
     d, e = pk_m(pr.get(K_PKD)), pk_m(pr.get(K_PKF))
     if not line or d is None or e is None:
