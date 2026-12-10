@@ -485,21 +485,28 @@ function parseZone(z){
     key:norm(title + ' ' + desc + ' ' + (line || '') + ' ' + (line && voie ? line + '-' + voie : '') + ' ' + pk + ' ' + pk.replace('+', '.')), _x:[cls, obs, com]};
 }
 
-/* Symbole de passage à niveau : croix de Saint-André (rouge bordée de blanc), dessinée sur la carte. */
+/* Symbole de passage à niveau : panneau triangulaire rouge (comme le panneau routier « passage à niveau »)
+   avec une barrière rouge et blanche sur son poteau. Bord jaune si le PN est en favori. */
 const PNMarker = L.CircleMarker.extend({
+  _updateBounds(){   // zone redessinée assez grande pour tout le panneau (sinon il est coupé)
+    const r = this._radius * 2.4 + this._clickTolerance(), p = [r, r];
+    this._pxBounds = new L.Bounds(this._point.subtract(p), this._point.add(p));
+  },
   _updatePath(){
     const rd = this._renderer;
     if(!rd || !rd._drawing || this._empty()) return;
-    const ctx = rd._ctx, pt = this._point, s = this._radius, o = this.options;
-    const len = s * 1.35, w = Math.max(3, s * 0.62);
-    ctx.save();
-    ctx.translate(pt.x, pt.y); ctx.rotate(Math.PI / 4);
-    ctx.beginPath();
-    ctx.rect(-len, -w / 2, 2 * len, w);
-    ctx.rect(-w / 2, -len, w, 2 * len);
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = o.weight * 2; ctx.strokeStyle = o.color; ctx.stroke();   // bord (blanc, ou jaune si favori)
-    ctx.fillStyle = o.fillColor; ctx.fill();
+    const ctx = rd._ctx, pt = this._point, s = this._radius * 1.45, o = this.options;
+    const h = s * 1.75, top = -h * 0.62, bot = h * 0.38;           // triangle pointe en haut, centré sur le PN
+    const tri = () => { ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(s, bot); ctx.lineTo(-s, bot); ctx.closePath(); };
+    ctx.save(); ctx.translate(pt.x, pt.y); ctx.lineJoin = 'round';
+    tri(); ctx.lineWidth = o.weight + 3.2; ctx.strokeStyle = o.color; ctx.stroke();            // liseré extérieur (blanc / jaune)
+    tri(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = Math.max(2, s * 0.24); ctx.strokeStyle = o.fillColor; ctx.stroke();  // bord rouge
+    // barrière : poteau à gauche + lisse rayée rouge / blanc
+    const y = bot - s * 0.5, x0 = -s * 0.52, x1 = s * 0.6, bh = Math.max(2.5, s * 0.3);
+    ctx.fillStyle = '#222'; ctx.fillRect(x0 - bh * 0.7, y - bh * 0.5, bh * 0.75, s * 0.5);      // poteau
+    ctx.fillStyle = '#d0021b'; ctx.fillRect(x0, y - bh / 2, x1 - x0, bh);                       // lisse
+    ctx.fillStyle = '#fff';
+    for(let k = 1; k < 4; k += 2){ const xa = x0 + (x1 - x0) * k / 4; ctx.fillRect(xa, y - bh / 2, (x1 - x0) / 4, bh); }
     ctx.restore();
   }
 });
