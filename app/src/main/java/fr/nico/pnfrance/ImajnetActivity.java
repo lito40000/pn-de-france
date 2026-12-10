@@ -102,22 +102,25 @@ public class ImajnetActivity extends Activity {
     /** Remplit et valide le formulaire de connexion s'il apparaît (y compris s'il arrive après le chargement). */
     private void autoLogin() {
         if (user.isEmpty() || pass.isEmpty()) return;
-        String js = "(function(U,P){if(window.__pnLogin)return;window.__pnLogin=1;var tries=0,done=0;"
-                + "function vis(e){return e&&e.offsetParent!==null&&!e.disabled&&!e.readOnly}"
-                + "function set(e,v){var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(e,v);"
-                + "['input','change','keyup','blur'].forEach(function(t){e.dispatchEvent(new Event(t,{bubbles:true}))})}"
-                + "function go(){if(done||++tries>40)return;var pw=[].filter.call(document.querySelectorAll('input[type=password]'),vis)[0];"
-                + "if(!pw){setTimeout(go,500);return}"
-                + "var f=pw.form||document;var ins=[].filter.call(f.querySelectorAll('input'),function(e){return vis(e)&&/^(text|email|tel|)$/i.test(e.type||'')&&e!==pw});"
-                + "var us=null;for(var i=0;i<ins.length;i++){if(ins[i].compareDocumentPosition(pw)&Node.DOCUMENT_POSITION_FOLLOWING)us=ins[i]}"
-                + "us=us||ins[0];if(us&&!us.value)set(us,U);if(!pw.value)set(pw,P);done=1;"
-                + "var n=0;try{n=+(sessionStorage.__pnTries||0)}catch(e){}if(n>=2)return;try{sessionStorage.__pnTries=n+1}catch(e){}"
-                + "setTimeout(function(){var b=[].filter.call(f.querySelectorAll('button,input[type=submit],[role=button]'),vis);"
-                + "var s=b.filter(function(x){return /connex|connect|login|log in|sign in|valider|entrer|ok/i.test((x.textContent||x.value||'')+' '+(x.getAttribute('aria-label')||''))})[0]||b.filter(function(x){return (x.type||'').toLowerCase()==='submit'})[0];"
-                + "if(s)s.click();else if(pw.form){pw.form.requestSubmit?pw.form.requestSubmit():pw.form.submit()}"
-                + "else pw.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:13,bubbles:true}))},400)}"
-                + "go()})(" + JSONObject.quote(user) + "," + JSONObject.quote(pass) + ")";
+        String code = script();
+        if (code == null) return;
+        String js = code.trim() + "(" + JSONObject.quote(user) + "," + JSONObject.quote(pass) + ");";
         web.evaluateJavascript(js, null);
+    }
+
+    /** Script de connexion : version mise à jour à distance si elle existe, sinon celle de l'APK. */
+    private String script() {
+        java.io.File f = WebUpdater.file(this, "file:///android_asset/www/imajnet-login.js");
+        if (f != null) { String t = WebUpdater.readText(f); if (t != null) return t; }
+        try {
+            java.io.InputStream in = getAssets().open("www/imajnet-login.js");
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            in.close();
+            return out.toString("UTF-8");
+        } catch (Exception e) { return null; }
     }
 
     @Override
