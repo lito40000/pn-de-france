@@ -9,10 +9,10 @@
   // Position du PN choisi : la géolocalisation d'Imajnet (bouton « ma position ») y emmène directement.
   var T = window.__pnTarget;
   if(T && isFinite(T.lat) && isFinite(T.lon) && navigator.geolocation && !navigator.geolocation.__pn){
-    var pos = function(){ return {coords:{latitude:T.lat, longitude:T.lon, accuracy:5, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()}; };
+    var pos = function(){ var X = window.__pnTarget || T; return {coords:{latitude:X.lat, longitude:X.lon, accuracy:5, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()}; };
     var g = {__pn:1,
       getCurrentPosition:function(ok){ window.__pnGeoAt = Date.now(); resetQuota(); setTimeout(function(){ ok(pos()); }, 50); },
-      watchPosition:function(ok){ window.__pnGeoAt = Date.now(); resetQuota(); setTimeout(function(){ ok(pos()); }, 50); return 1; },
+      watchPosition:function(ok){ window.__pnGeoAt = Date.now(); resetQuota(); (window.__pnWatch = window.__pnWatch || []).push(ok); setTimeout(function(){ ok(pos()); }, 50); return 1; },
       clearWatch:function(){}};
     try { Object.defineProperty(navigator, 'geolocation', {configurable:true, get:function(){ return g; }}); } catch(e){}
   }
@@ -220,9 +220,9 @@
         if((window.__pnGeoAt || 0) > t1) return;
         press(b);
         setTimeout(function(){ if((window.__pnGeoAt || 0) <= t1) bad.push(b); locate(); }, 2500);   // pas de géolocalisation : mauvais bouton
-      }, tries === 1 ? 2500 : 300);
+      }, tries === 1 ? 900 : 300);
     };
-    setTimeout(locate, 800);
+    setTimeout(locate, 300);
 
     // Écran de chargement pendant l'appui automatique, puis la photo des rails en plein écran.
     var ov = null;
@@ -270,6 +270,7 @@
       var st = document.getElementById('__pnBigCss') || document.createElement('style'); st.id = '__pnBigCss';
       st.textContent = '[data-pn-big]{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-height:none!important;z-index:2147483000!important;transform:none!important}';
       document.head.appendChild(st);
+      if(document.getElementById('__pnMapBtn')){ st.disabled = false; document.getElementById('__pnMapBtn').textContent = '🗺️ Carte'; return true; }
       var b = document.createElement('button'); b.id = '__pnMapBtn'; b.textContent = '🗺️ Carte';
       b.style.cssText = 'position:fixed;right:12px;top:12px;z-index:2147483600;padding:9px 13px;border-radius:12px;border:0;background:#141f29e6;color:#fff;font:700 14px system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.4)';
       b.onclick = function(){ big = !big; st.disabled = !big; b.textContent = big ? '🗺️ Carte' : '📷 Plein écran'; for(var k = 1; k < 4; k++) setTimeout(function(){ dispatchEvent(new Event('resize')); }, k * 150); };
@@ -281,8 +282,20 @@
       if(Date.now() - t1 > 40000){ hideOv(); return; }
       var stuck = document.querySelector('input[type=password]') || [].some.call(document.querySelectorAll('a,button'), function(e){ return vis(e) && /^se connecter$/i.test((e.textContent || '').trim()); });
       if(stuck && Date.now() - t1 > 20000){ hideOv(); return; }   // connexion automatique impossible : on montre la page
-      if((window.__pnGeoAt || 0) > t1){ setTimeout(function(){ expand(); setTimeout(hideOv, 1200); }, 1800); return; }
+      if((window.__pnGeoAt || 0) > t1){
+        try { if(window.PNImajNative) PNImajNative.ready(location.href); } catch(e){}   // l'appli retient cette page pour la prochaine fois
+        setTimeout(function(){ expand(); setTimeout(hideOv, 400); }, 700); return;
+      }
       setTimeout(finish, 400);
+    };
+    // Réouverture d'Imajnet déjà chargé (l'appli garde la page) : on va juste au nouveau point.
+    window.__pnRelocate = function(){
+      t1 = Date.now(); tries = 0; bad = []; window.__pnGeoAt = 0;
+      showOv();
+      var w = window.__pnWatch || [];
+      if(w.length){ window.__pnGeoAt = t1 + 1; var X = window.__pnTarget; w.forEach(function(f){ try { f({coords:{latitude:X.lat, longitude:X.lon, accuracy:5, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()}); } catch(e){} }); }   // Imajnet suit la « position » : on la déplace
+      else locate();
+      finish();
     };
     var waitBody = function(){ if(document.body){ showOv(); finish(); } else setTimeout(waitBody, 100); };
     waitBody();

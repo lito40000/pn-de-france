@@ -25,6 +25,19 @@ import org.json.JSONObject;
 public class ImajnetActivity extends Activity {
     static final String EXTRA_URL = "url", EXTRA_USER = "user", EXTRA_PASS = "pass", EXTRA_LAT = "lat", EXTRA_LON = "lon";
     private WebView web;
+    // La page Imajnet est gardée entre deux ouvertures (tant que l'appli tourne) : rouvrir est presque instantané.
+    private static WebView sWeb;
+    private static android.content.MutableContextWrapper sCtx;
+
+    /** Appelé par la page quand Imajnet est prêt sur un point : on retient son adresse pour y aller directement la prochaine fois. */
+    public static class NativeBridge {
+        private final android.content.Context app;
+        NativeBridge(android.content.Context app) { this.app = app; }
+        @android.webkit.JavascriptInterface
+        public void ready(String url) {
+            if (url != null && url.startsWith("https://")) app.getSharedPreferences("imajnet", MODE_PRIVATE).edit().putString("app", url).apply();
+        }
+    }
     private String user = "", pass = "";
     private double lat = Double.NaN, lon = Double.NaN;
 
@@ -62,8 +75,18 @@ public class ImajnetActivity extends Activity {
         bar.addView(title);
         root.addView(bar);
 
-        web = new WebView(this);
-        web.setBackgroundColor(Color.WHITE);
+        boolean reuse = sWeb != null;
+        if (reuse) {
+            web = sWeb;
+            if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+            sCtx.setBaseContext(this);
+        } else {
+            sCtx = new android.content.MutableContextWrapper(this);
+            web = new WebView(sCtx);
+            web.setBackgroundColor(Color.WHITE);
+            web.addJavascriptInterface(new NativeBridge(getApplicationContext()), "PNImajNative");
+            sWeb = web;
+        }
         root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
 
@@ -111,8 +134,16 @@ public class ImajnetActivity extends Activity {
         });
         s.setGeolocationEnabled(true);
 
-        if (state != null) web.restoreState(state);
-        else web.loadUrl(url);
+        String saved = getSharedPreferences("imajnet", MODE_PRIVATE).getString("app", null);
+        final String start = (!Double.isNaN(lat) && saved != null) ? saved : url;
+        if (reuse) {
+            // Déjà chargé : on va au nouveau point sans recharger (sinon on recharge).
+            String target = Double.isNaN(lat) || Double.isNaN(lon) ? "null" : "{lat:" + lat + ",lon:" + lon + "}";
+            web.evaluateJavascript("(function(){window.__pnTarget=" + target + ";if(window.__pnTarget&&window.__pnRelocate){window.__pnRelocate();return 'ok'}return window.__pnTarget?'reload':'ok'})()",
+                    v -> { if (v != null && v.contains("reload")) web.loadUrl(start); });
+        } else {
+            web.loadUrl(start);
+        }
     }
 
     /** Remplit et valide le formulaire de connexion s'il apparaît (y compris s'il arrive après le chargement). */
@@ -186,11 +217,6 @@ public class ImajnetActivity extends Activity {
         CookieManager.getInstance().flush();
     }
 
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        web.saveState(out);
-    }
 
     @Override
     @SuppressWarnings("deprecation")
@@ -201,7 +227,9 @@ public class ImajnetActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (web != null) { web.stopLoading(); web.destroy(); }
+        // On garde la page Imajnet pour la prochaine ouverture : on la détache seulement de cet écran.
+        if (web != null && web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+        if (sCtx != null && sWeb == web) sCtx.setBaseContext(getApplicationContext());
         super.onDestroy();
     }
 
