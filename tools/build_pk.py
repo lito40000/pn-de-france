@@ -20,8 +20,11 @@ import sys
 
 args = sys.argv[1:]
 ANCH = None
+ANCH_CSV = None
 if "--anchors" in args:
     i = args.index("--anchors"); ANCH = args[i + 1]; del args[i:i + 2]
+if "--anchors-csv" in args:
+    i = args.index("--anchors-csv"); ANCH_CSV = args[i + 1]; del args[i:i + 2]
 src, dst = args[0], args[1]
 BOX = [float(x) for x in args[2:6]] if len(args) >= 6 else [42.3, -2.2, 45.3, 2.2]
 
@@ -156,18 +159,42 @@ for line, voie, d, e, pts in segs:
     n_pts += len(s)
 
 
-def calibrate(out, anchors_path):
-    """Recalage sur les PN : correction (vrai PK - PK calculé) interpolée le long de chaque ligne."""
-    txt = open(anchors_path, encoding="utf-8").read()
-    d = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])["pn"]
+def load_anchors(out, anchors_path, csv_path):
+    """PN dont on connaît le PK exact : ta carte (pn.js) + la liste SNCF Réseau des PN (CSV)."""
     per = {}
-    for name, la, lo in zip(d["n"], d["la"], d["lo"]):
-        m = re.match(r"^(\d+)(?:-\w+)?\s+(\d+)\+(\d+)\s+PN", name)
-        if not m:
-            continue
-        line = m.group(1).zfill(6)
-        if line in out:
-            per.setdefault(line, []).append((la / 1e5, lo / 1e5, int(m.group(2)) * 1000 + int(m.group(3))))
+    if anchors_path:
+        txt = open(anchors_path, encoding="utf-8").read()
+        d = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])["pn"]
+        for name, la, lo in zip(d["n"], d["la"], d["lo"]):
+            m = re.match(r"^(\d+)(?:-\w+)?\s+(\d+)\+(\d+)\s+PN", name)
+            if not m:
+                continue
+            line = m.group(1).zfill(6)
+            if line in out:
+                per.setdefault(line, []).append((la / 1e5, lo / 1e5, int(m.group(2)) * 1000 + int(m.group(3))))
+    if csv_path:
+        import csv
+        try:
+            with open(csv_path, encoding="utf-8-sig") as f:
+                for r in csv.DictReader(f, delimiter=";"):
+                    line = (r.get("code_ligne") or "").strip().zfill(6)
+                    if line not in out:
+                        continue
+                    pk = pk_m(r.get("pk"))
+                    try:
+                        lat, lon = float(r.get("y_wgs84") or ""), float(r.get("x_wgs84") or "")
+                    except ValueError:
+                        continue
+                    if pk is not None:
+                        per.setdefault(line, []).append((lat, lon, pk))
+        except Exception as e:
+            print("PK : liste SNCF des PN illisible :", e)
+    return per
+
+
+def calibrate(out, anchors_path, csv_path=None):
+    """Recalage sur les PN : correction (vrai PK - PK calculé) interpolée le long de chaque ligne."""
+    per = load_anchors(out, anchors_path, csv_path)
     tot = 0
     for line, pns in per.items():
         segs = out[line]
@@ -219,14 +246,14 @@ def calibrate(out, anchors_path):
             for i in range(2, len(a), 3):
                 a[i] = round(a[i] + corr(a[i]))
         tot += len(good)
-        if line == "650000":
-            print(f"PK : 650000 recalée sur {len(good)} PN (écart avant : médiane {sorted(abs(g[1]) for g in good)[len(good)//2]:.0f} m)")
+        if line in ("650000", "656000"):
+            print(f"PK : {line} recalée sur {len(good)} PN (écart avant : médiane {sorted(abs(g[1]) for g in good)[len(good)//2]:.0f} m)")
     print(f"PK : recalage sur {tot} PN au total")
 
 
-if ANCH:
+if ANCH or ANCH_CSV:
     try:
-        calibrate(out, ANCH)
+        calibrate(out, ANCH, ANCH_CSV)
     except Exception as e:
         print("PK : recalage impossible :", e)
 

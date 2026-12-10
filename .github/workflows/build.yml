@@ -45,7 +45,7 @@ jobs:
           URL="https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/fichier-de-formes-des-voies-du-reseau-ferre-national/exports/geojson"
           if curl -fsSL --retry 3 --max-time 900 -o voies.geojson "$URL" && [ $(stat -c %s voies.geojson) -gt 100000 ]; then
             echo "Voies: $(stat -c %s voies.geojson) octets"
-            python3 tools/build_pk.py voies.geojson app/src/main/assets/www/pk.js --anchors app/src/main/assets/www/pn.js
+            python3 tools/build_pk.py voies.geojson app/src/main/assets/www/pk.js --anchors app/src/main/assets/www/pn.js --anchors-csv sncf.csv
           fi
           if [ ! -s app/src/main/assets/www/pk.js ]; then
             gh release download -R "$GITHUB_REPOSITORY" -p pk.js -D app/src/main/assets/www --clobber 2>/dev/null && echo "PK: copie de la release précédente" || echo "PK indisponible"
