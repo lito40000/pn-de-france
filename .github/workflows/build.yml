@@ -44,9 +44,15 @@ jobs:
         run: |
           URL="https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/fichier-de-formes-des-voies-du-reseau-ferre-national/exports/geojson"
           curl -fsSL --retry 3 --max-time 300 -o statut.csv "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/lignes-par-statut/exports/csv?delimiter=%3B" && echo "Statuts: $(wc -l < statut.csv) lignes" || : > statut.csv
+          # Bornes kilométriques relevées sur le terrain (OpenStreetMap) : contrôle indépendant des PK calculés
+          QM='[out:csv(::lat,::lon,"railway:position","railway:position:exact";false)][timeout:600];area["ISO3166-1"="FR"][admin_level=2]->.fr;node["railway"="milestone"](area.fr);out;'
+          for srv in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter; do
+            curl -fsS --max-time 600 -A "PN-de-France/1.0 (app perso; build GitHub Actions)" --data-urlencode "data=$QM" -o bornes.tsv "$srv" && [ $(wc -l < bornes.tsv) -gt 1000 ] && { echo "Bornes OSM: $(wc -l < bornes.tsv)"; break; }
+            : > bornes.tsv; sleep 20
+          done
           if curl -fsSL --retry 3 --max-time 900 -o voies.geojson "$URL" && [ $(stat -c %s voies.geojson) -gt 100000 ]; then
             echo "Voies: $(stat -c %s voies.geojson) octets"
-            python3 tools/build_pk.py voies.geojson app/src/main/assets/www/pk.js --anchors app/src/main/assets/www/pn.js --anchors-csv sncf.csv --osm osm.tsv --statut statut.csv --tiles app/src/main/assets/www/pk
+            python3 tools/build_pk.py voies.geojson app/src/main/assets/www/pk.js --anchors app/src/main/assets/www/pn.js --anchors-csv sncf.csv --osm osm.tsv --statut statut.csv --bornes bornes.tsv --tiles app/src/main/assets/www/pk
             (cd app/src/main/assets/www && zip -qr ../../../../../pk-tiles.zip pk)
           fi
           if [ ! -s app/src/main/assets/www/pk.js ]; then

@@ -27,6 +27,9 @@ if "--anchors-csv" in args:
     i = args.index("--anchors-csv"); ANCH_CSV = args[i + 1]; del args[i:i + 2]
 OSM = None
 TILES = None
+BORNES = None
+if "--bornes" in args:
+    i = args.index("--bornes"); BORNES = args[i + 1]; del args[i:i + 2]
 STATUT = None
 if "--statut" in args:
     i = args.index("--statut"); STATUT = args[i + 1]; del args[i:i + 2]
@@ -414,6 +417,8 @@ def calibrate(out, anchors_path, csv_path=None):
 
 
 consistency(out, "avant recalage")
+import copy
+RAW = copy.deepcopy(out) if BORNES else None
 if ANCH or ANCH_CSV:
     try:
         calibrate(out, ANCH, ANCH_CSV)
@@ -514,6 +519,81 @@ for segs in out.values():
     for sg in segs:
         sg.pop("q", None); sg.pop("bb", None)
 consistency(out, "après harmonisation des voies")
+
+
+def verify(out, path, label="final"):
+    """
+    Contrôle indépendant : bornes kilométriques réelles relevées dans OpenStreetMap (railway=milestone, railway:position).
+    Pour chaque borne près d'une voie, écart entre le PK de la borne et notre PK calculé au même endroit.
+    """
+    try:
+        pts = []
+        for ln in open(path, encoding="utf-8"):
+            c = ln.rstrip("\n").split("\t")
+            if len(c) < 3:
+                continue
+            pos = (c[3] if len(c) > 3 and c[3].strip() else c[2]).strip().replace(",", ".")
+            m = re.fullmatch(r"(\d+(?:\.\d+)?)", pos)
+            if not m:
+                continue
+            try:
+                pts.append((float(c[0]), float(c[1]), float(m.group(1)) * 1000, "." in pos and len(pos.split(".")[1]) >= 3))
+            except ValueError:
+                pass
+    except Exception as e:
+        print("PK : bornes OSM illisibles :", e)
+        return
+    if not pts:
+        print("PK : pas de bornes OSM pour le contrôle")
+        return
+        return
+    idx = {}
+    for line, segs in out.items():
+        for sg in segs:
+            bb = seg_bbox(sg)
+            for gy in range(math.floor(bb[0] * 20), math.floor(bb[2] * 20) + 1):
+                for gx in range(math.floor(bb[1] * 20), math.floor(bb[3] * 20) + 1):
+                    idx.setdefault((gy, gx), []).append((line, sg))
+    per, allv = {}, []
+    for lat, lon, true, exact in pts:
+        cands = {}
+        gy, gx = math.floor(lat * 20), math.floor(lon * 20)
+        near = {id(t[1]): t for dy in (-1, 0, 1) for dx in (-1, 0, 1) for t in idx.get((gy + dy, gx + dx), [])}
+        for line, sg in near.values():
+            r = project(sg, lat, lon, 25)
+            if r and (line not in cands or r[0] < cands[line][0]):
+                cands[line] = r
+        if not cands:
+            continue
+        # plusieurs lignes au même endroit : la borne appartient à celle dont le PK est le plus proche
+        line, r = min(cands.items(), key=lambda kv: abs(kv[1][1] - true))
+        d = r[1] - true
+        if abs(d) > 5000:
+            continue          # borne d'une autre ligne ou mal renseignée
+        per.setdefault(line, []).append(d)
+        allv.append(abs(d))
+    if not allv:
+        print("PK : aucune borne OSM sur les voies")
+        return
+
+    def stats(v):
+        a = sorted(abs(x) for x in v)
+        return f"{len(a)} bornes, écart médian {a[len(a)//2]:.0f} m, {100*sum(x<=50 for x in a)/len(a):.0f} % à moins de 50 m, {100*sum(x<=100 for x in a)/len(a):.0f} % à moins de 100 m, pire {a[-1]:.0f} m"
+    print(f"PK : CONTRÔLE [{label}] BORNES OSM France : {stats(allv)}")
+    for l in ("650000", "656000", "655000", "652000", "006000", "284000", "990316", "722000", "570000", "590000", "830000"):
+        if per.get(l):
+            v = per[l]
+            print(f"PK : CONTRÔLE [{label}] ligne {l} : {stats(v)} ; décalage moyen {sum(v)/len(v):+.0f} m")
+    worst = sorted(((sorted(abs(x) for x in v)[len(v)//2], l, len(v)) for l, v in per.items() if len(v) >= 5), reverse=True)[:12]
+    print(f"PK : CONTRÔLE [{label}] lignes les moins bonnes (médiane) : " + ", ".join(f"{l} {m:.0f} m/{n}" for m, l, n in worst))
+
+
+if BORNES:
+    try:
+        verify(RAW, BORNES, "données SNCF brutes")
+        verify(out, BORNES, "après recalage + harmonisation")
+    except Exception as e:
+        import traceback; traceback.print_exc()
 
 # pk.js : le Sud-Ouest d'un bloc (anciennes versions de l'appli)
 def in_sw(sg):
