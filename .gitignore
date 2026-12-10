@@ -12,3 +12,4 @@ ios/simbuild/
 ios/*.xcodeproj/
 ios/Payload/
 *.ipa
+app/src/main/assets/www/pk.js

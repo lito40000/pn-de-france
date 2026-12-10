@@ -37,6 +37,21 @@ jobs:
           fi
           python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv osm.tsv
 
+      - name: Track PK data (SNCF Réseau voies)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          URL="https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/fichier-de-formes-des-voies-du-reseau-ferre-national/exports/geojson"
+          if curl -fsSL --retry 3 --max-time 900 -o voies.geojson "$URL" && [ $(stat -c %s voies.geojson) -gt 100000 ]; then
+            echo "Voies: $(stat -c %s voies.geojson) octets"
+            python3 tools/build_pk.py voies.geojson app/src/main/assets/www/pk.js
+          fi
+          if [ ! -s app/src/main/assets/www/pk.js ]; then
+            gh release download -R "$GITHUB_REPOSITORY" -p pk.js -D app/src/main/assets/www --clobber 2>/dev/null && echo "PK: copie de la release précédente" || echo "PK indisponible"
+          fi
+          ls -la app/src/main/assets/www/pk.js 2>/dev/null || true
+
       - name: Build S11 schema tiles
         run: |
           sudo apt-get install -y -q poppler-utils >/dev/null
@@ -100,6 +115,7 @@ jobs:
           files: |
             PN-de-France.apk
             osm.tsv
+            app/src/main/assets/www/pk.js
             shots/*.png
 
   ios:

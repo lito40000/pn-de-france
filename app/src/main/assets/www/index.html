@@ -102,6 +102,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 #ijTiles{position:absolute;inset:0}#ijTiles{filter:brightness(1.12) contrast(1.06) saturate(1.1)}#ijTiles img{position:absolute;width:128px;height:128px;max-width:none}
 .ijthumb .pin{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#ff5a4e;border:3px solid #fff;box-shadow:0 0 0 6px #ff5a4e55}
 .ijthumb .ijlbl{position:absolute;left:0;right:0;bottom:0;padding:16px 12px 8px;font-size:14px;color:#fff;text-shadow:0 1px 3px #000;background:linear-gradient(transparent,#000a)}
+.pkb{font:700 11px/1 Inter,system-ui,sans-serif;color:#1b1b1b;background:#ffe08a;border:1.5px solid #8a6a00;border-radius:6px;padding:2px 4px;white-space:nowrap;transform:translate(-50%,-50%);display:inline-block}.pkb.h{background:#fff7d6;font-weight:600;font-size:10px;border-width:1px}
 .views a.full{grid-column:1/-1;border-color:#7a4b9c;background:#2a1f36}
 .coords{margin-top:10px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 .coords code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
@@ -351,6 +352,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 <script src="lib/leaflet-maplibre-gl.js"></script>
 <script src="pn.js"></script>
 <script src="s11/index.js" onerror="window.S11=[]"></script>
+<script src="pk.js" onerror="window.PK={}"></script>
 <script src="equipe.js" onerror="window.PN_EQUIPE=window.PN_EQUIPE||null"></script>
 <script src="equipe-lib.js" onerror="window.PNE=null"></script>
 <script>
@@ -373,6 +375,7 @@ function initMap(){
   $('home').onclick = () => { closeSheet(); map.flyToBounds(FR_BOUNDS, {duration:.8}); };
   // Toucher la voie (ou appui long n'importe où) : fiche du point, avec Street View, Mapillary et Imajnet à cet endroit.
   map.on('click', e => { if(Date.now() - openedAt <= 400) return; const r = railAt(e.latlng, 22); if(r) openPoint(r); else closeSheet(); });
+  map.on('moveend', () => drawPkMarks());
   map.on('contextmenu', e => { openPoint(railAt(e.latlng, 40) || {lat:e.latlng.lat, lng:e.latlng.lng, onRail:false}); });
 }
 
@@ -561,8 +564,75 @@ function railAt(ll, tol){
   return {lat:q.lat, lng:q.lng, onRail:true, name:best.name};
 }
 function openPoint(r){
-  openSheet({kind:'pt', title:r.onRail ? 'Point sur la voie' : 'Point choisi', ligne:'—', voie:'—', pk:'—', lat:r.lat, lon:r.lng, note:'', com:'', obs:'', cls:'',
-    sub:[r.name, r.onRail ? '' : 'Appui long : place-toi sur la voie pour plus de précision'].filter(Boolean).join(' · ')});
+  const k = pkNear(r.lat, r.lng, 90);
+  openSheet({kind:'pt', title:r.onRail ? 'Point sur la voie' : 'Point choisi', ligne:k ? k.line : '—', voie:k && k.v ? k.v : '—', pk:k ? '≈ ' + pkFmt(k.pk) : '—', lat:r.lat, lon:r.lng, note:'', com:'', obs:'', cls:'',
+    sub:[k ? 'Ligne ' + k.line + ' · PK ≈ ' + pkFmt(k.pk) : '', r.name, r.onRail ? '' : 'Appui long : place-toi sur la voie pour plus de précision'].filter(Boolean).join(' · ')});
+}
+
+/* ---- PK le long des voies (pk.js : tracé SNCF Réseau avec PK interpolé, précision ~ quelques dizaines de m) ---- */
+const PKD = window.PK || {};
+const pkFmt = m => { const neg = m < 0; m = Math.abs(Math.round(m)); return (neg ? '-' : '') + Math.floor(m / 1000) + '+' + String(m % 1000).padStart(3, '0'); };
+const mPerLon = lat => 111320 * Math.cos(lat * Math.PI / 180);
+/** PK le plus proche d'un point : {line, v, pk, d} (d en m), ou null au-delà de max m. */
+function pkNear(lat, lon, max){
+  let best = null; const kx = mPerLon(lat), ky = 110540;
+  for(const line in PKD) for(const sg of PKD[line]){
+    const a = sg.p;
+    for(let i = 0; i + 5 < a.length; i += 3){
+      const ax = (a[i + 1] / 1e5 - lon) * kx, ay = (a[i] / 1e5 - lat) * ky, bx = (a[i + 4] / 1e5 - lon) * kx, by = (a[i + 3] / 1e5 - lat) * ky;
+      if(Math.min(Math.abs(ax), Math.abs(bx)) > 3000 && ax * bx > 0) continue;
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+      const d = Math.hypot(ax + t * dx, ay + t * dy);
+      if(d <= max && (!best || d < best.d)) best = {line, v:sg.v, pk:a[i + 2] + t * (a[i + 5] - a[i + 2]), d};
+    }
+  }
+  return best;
+}
+/** Position d'un PK sur une ligne : {lat, lon, v} ou null. */
+function pkLocate(line, pk){
+  const segs = PKD[line]; if(!segs) return null;
+  let best = null;
+  for(const sg of segs){
+    const a = sg.p;
+    for(let i = 0; i + 5 < a.length; i += 3){
+      const p1 = a[i + 2], p2 = a[i + 5];
+      if(pk < Math.min(p1, p2) - 1 || pk > Math.max(p1, p2) + 1) continue;
+      const t = p2 === p1 ? 0 : (pk - p1) / (p2 - p1);
+      const r = {lat:(a[i] + t * (a[i + 3] - a[i])) / 1e5, lon:(a[i + 1] + t * (a[i + 4] - a[i + 1])) / 1e5, v:sg.v};
+      if(!best || /^(v?1|u|vu|v)$/i.test(sg.v)) best = r;
+      if(/^(v?1|u|vu)$/i.test(sg.v)) return r;
+    }
+  }
+  return best;
+}
+/** Bornes kilométriques dans la zone affichée (tous les km ; tous les 100 m de près). */
+let pkLayer = null;
+function drawPkMarks(){
+  if(!map) return;
+  if(!pkLayer) pkLayer = L.layerGroup().addTo(map);
+  pkLayer.clearLayers();
+  const z = map.getZoom(); if(z < 13 || !Object.keys(PKD).length) return;
+  const step = z >= 16 ? 100 : 1000, b = map.getBounds().pad(0.1), seen = new Set(); let n = 0;
+  for(const line in PKD){
+    if(lineFilter && line !== lineFilter) continue;
+    for(const sg of PKD[line]){
+      const a = sg.p;
+      for(let i = 0; i + 5 < a.length && n < 400; i += 3){
+        const la = a[i] / 1e5, lo = a[i + 1] / 1e5, lb = a[i + 3] / 1e5, lob = a[i + 4] / 1e5;
+        if(!b.contains([la, lo]) && !b.contains([lb, lob])) continue;
+        const p1 = a[i + 2], p2 = a[i + 5], lo_ = Math.min(p1, p2), hi = Math.max(p1, p2);
+        for(let k = Math.ceil(lo_ / step) * step; k <= hi && n < 400; k += step){
+          const key = line + ':' + k; if(seen.has(key)) continue; seen.add(key);
+          const t = p2 === p1 ? 0 : (k - p1) / (p2 - p1);
+          const km = k % 1000 === 0;
+          L.marker([la + t * (lb - la), lo + t * (lob - lo)], {interactive:false, keyboard:false,
+            icon:L.divIcon({className:'', iconSize:null, html:'<span class="pkb' + (km ? '' : ' h') + '">' + (km ? (k / 1000) : pkFmt(k)) + '</span>'})}).addTo(pkLayer);
+          n++;
+        }
+      }
+    }
+  }
 }
 
 function openSheet(i){
@@ -645,6 +715,17 @@ function search(force){
   const q = norm($('q').value);
   const box = $('results');
   if(!q && !(lineFilter && force)){ box.style.display = 'none'; return; }
+  // Recherche par PK : « 650000 243+300 », « pk 243+300 » (ligne choisie) ou « 243+300 » avec une ligne choisie.
+  const mpk = /^(?:(\d{6})\s+)?(?:pk\s*)?(-?\d{1,3})\s*[+.,]\s*(\d{1,3})$/.exec(q);
+  if(mpk && (mpk[1] || lineFilter)){
+    const line = mpk[1] || lineFilter, pk = (Math.abs(+mpk[2]) * 1000 + +mpk[3].padEnd(3, '0')) * (mpk[2].startsWith('-') ? -1 : 1);
+    const at = pkLocate(line, pk);
+    box.innerHTML = at ? '<button id="pkGo"><div><b>Ligne ' + line + ' · PK ' + pkFmt(pk) + '</b><br><span>Aller à cet endroit (position ≈ quelques dizaines de m)</span></div></button>'
+      : '<div class="empty">PK ' + pkFmt(pk) + ' introuvable sur la ligne ' + line + (PKD[line] ? '' : ' (ligne absente des données PK)') + '</div>';
+    if(at) $('pkGo').onclick = () => { box.style.display = 'none'; $('q').blur(); map.flyTo([at.lat, at.lon], Math.max(map.getZoom(), 16), {duration:.6}); setTimeout(() => openPoint({lat:at.lat, lng:at.lon, onRail:true, name:''}), 700); };
+    box.style.display = 'block';
+    return;
+  }
   const wantPN = /\bpn\s*(\S+)/.exec(q);
   const toks = q.replace(/\bpn\s*\S*/, '').split(' ').filter(Boolean);
   let out = [];
@@ -675,6 +756,7 @@ function setChips(){
 }
 function applyLine(l){
   lineFilter = l || '';
+  try { drawPkMarks(); } catch(e){}
   try { localStorage.setItem('line', lineFilter); } catch(e){}
   closeSheet();
   cluster.clearLayers();
