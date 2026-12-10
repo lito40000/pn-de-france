@@ -139,9 +139,51 @@ public class ImajnetActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
+    // Boutons de volume : + avance d'une photo, - recule ; appui long = avance / recule en continu.
+    private final android.os.Handler keyLoop = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int stepDir = 0;
+    private final Runnable stepRun = new Runnable() {
+        @Override public void run() {
+            if (stepDir == 0) return;
+            step(stepDir);
+            keyLoop.postDelayed(this, 450);
+        }
+    };
+
+    private void step(int dir) {
+        if (web != null) web.evaluateJavascript("window.__pnStep&&window.__pnStep(" + dir + ")", null);
+    }
+
+    @Override
+    public boolean onKeyDown(int code, android.view.KeyEvent ev) {
+        if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            int dir = code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
+            if (ev.getRepeatCount() == 0) {
+                stepDir = dir;
+                step(dir);
+                keyLoop.removeCallbacks(stepRun);
+                keyLoop.postDelayed(stepRun, 600);
+            }
+            return true;
+        }
+        return super.onKeyDown(code, ev);
+    }
+
+    @Override
+    public boolean onKeyUp(int code, android.view.KeyEvent ev) {
+        if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            stepDir = 0;
+            keyLoop.removeCallbacks(stepRun);
+            return true;
+        }
+        return super.onKeyUp(code, ev);
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+        stepDir = 0;
+        keyLoop.removeCallbacks(stepRun);
         CookieManager.getInstance().flush();
     }
 

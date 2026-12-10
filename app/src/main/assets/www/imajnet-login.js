@@ -64,6 +64,33 @@
   }
   if(U && P) tick();
 
+  // Boutons de volume (appli Android) : +1 avance d'une photo, -1 recule.
+  // On touche les flèches rondes ↑ / ↓ en bas à gauche de la photo ; sinon flèches du clavier.
+  window.__pnStep = function(dir){
+    var W = innerWidth, H = innerHeight, c = [];
+    var all = document.querySelectorAll('button,a,[role=button],div,span');
+    for(var i = 0; i < all.length; i++){
+      var e = all[i]; if(!vis(e)) continue;
+      var r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      if(r.width < 24 || r.width > 80 || Math.abs(r.width - r.height) > 8) continue;
+      if(cx > W * 0.13 || cy < H * 0.55) continue;
+      if(!e.querySelector('svg,img,i,mat-icon,span') && !/[-←-⇿]/.test(e.textContent || '')) continue;
+      if(c.some(function(x){ return x.contains(e) || e.contains(x); })){ c = c.filter(function(x){ return !e.contains(x); }); }
+      c.push(e);
+    }
+    c.sort(function(a, b){ return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
+    var b = c.length >= 2 ? (dir > 0 ? c[0] : c[1]) : null;
+    if(b){
+      var r = b.getBoundingClientRect(), o = {bubbles:true, cancelable:true, clientX:r.left + r.width / 2, clientY:r.top + r.height / 2, pointerId:1, pointerType:'touch', isPrimary:true};
+      ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function(t){ try { b.dispatchEvent(/^pointer/.test(t) && window.PointerEvent ? new PointerEvent(t, o) : new MouseEvent(t, o)); } catch(e){} });
+      b.click(); return;
+    }
+    var k = dir > 0 ? 'ArrowUp' : 'ArrowDown', kc = dir > 0 ? 38 : 40;
+    [document.activeElement || document.body, document].forEach(function(t){
+      ['keydown', 'keyup'].forEach(function(ty){ try { t.dispatchEvent(new KeyboardEvent(ty, {key:k, code:k, keyCode:kc, which:kc, bubbles:true})); } catch(e){} });
+    });
+  };
+
   // Appui automatique sur le bouton de géolocalisation d'Imajnet : la vue part directement sur le point choisi.
   if(T && !window.__pnLocate){
     window.__pnLocate = 1;
