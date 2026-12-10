@@ -135,5 +135,53 @@
       }, tries === 1 ? 2500 : 300);
     };
     setTimeout(locate, 800);
+
+    // Écran de chargement pendant l'appui automatique, puis la photo des rails en plein écran.
+    var ov = null;
+    var showOv = function(){
+      if(ov || !document.body) return;
+      ov = document.createElement('div'); ov.id = '__pnWait';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#0d1b26;color:#eef3f7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font:600 17px system-ui,sans-serif;text-align:center;padding:24px';
+      ov.innerHTML = '<div style="width:42px;height:42px;border-radius:50%;border:4px solid #2a3b49;border-top-color:#b07ae0;animation:__pnSpin 1s linear infinite"></div>'
+        + '<div>Imajnet : on t\'emmène au point choisi…</div><div style="font-weight:400;font-size:13px;color:#8fa3b3">Touche l\'écran pour afficher Imajnet tout de suite</div>'
+        + '<style>@keyframes __pnSpin{to{transform:rotate(360deg)}}</style>';
+      ov.onclick = hideOv;
+      document.body.appendChild(ov);
+    };
+    var hideOv = function(){ if(ov){ ov.remove(); ov = null; } };
+    var photoPane = function(){
+      var W = innerWidth, H = innerHeight, best = null;
+      var all = document.body.getElementsByTagName('*');
+      for(var i = 0; i < all.length; i++){
+        var e = all[i], r = e.getBoundingClientRect();
+        if(r.width < W * 0.95 || r.top < H * 0.25 || r.top > H * 0.75 || r.bottom < H * 0.9) continue;
+        if(e.id === '__pnWait' || !vis(e)) continue;
+        if(!best || r.height * r.width > best.a + 1) best = {e:e, a:r.height * r.width};
+      }
+      return best && best.e;
+    };
+    var big = false;
+    var expand = function(){
+      var p = photoPane(); if(!p) return false;
+      big = true;
+      p.setAttribute('data-pn-big', '1');
+      var st = document.getElementById('__pnBigCss') || document.createElement('style'); st.id = '__pnBigCss';
+      st.textContent = '[data-pn-big]{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-height:none!important;z-index:2147483000!important;transform:none!important}';
+      document.head.appendChild(st);
+      var b = document.createElement('button'); b.id = '__pnMapBtn'; b.textContent = '🗺️ Carte';
+      b.style.cssText = 'position:fixed;right:12px;top:12px;z-index:2147483600;padding:9px 13px;border-radius:12px;border:0;background:#141f29e6;color:#fff;font:700 14px system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.4)';
+      b.onclick = function(){ big = !big; st.disabled = !big; b.textContent = big ? '🗺️ Carte' : '📷 Plein écran'; for(var k = 1; k < 4; k++) setTimeout(function(){ dispatchEvent(new Event('resize')); }, k * 150); };
+      document.body.appendChild(b);
+      for(var k = 1; k < 6; k++) setTimeout(function(){ dispatchEvent(new Event('resize')); }, k * 200);
+      return true;
+    };
+    var finish = function(){
+      if(Date.now() - t1 > 40000){ hideOv(); return; }
+      if(document.querySelector('input[type=password]') && Date.now() - t1 > 12000){ hideOv(); return; }   // connexion à faire : on montre la page
+      if((window.__pnGeoAt || 0) > t1){ setTimeout(function(){ expand(); setTimeout(hideOv, 1200); }, 1800); return; }
+      setTimeout(finish, 400);
+    };
+    var waitBody = function(){ if(document.body){ showOv(); finish(); } else setTimeout(waitBody, 100); };
+    waitBody();
   }
 })
