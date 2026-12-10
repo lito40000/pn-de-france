@@ -25,6 +25,9 @@ if "--anchors" in args:
     i = args.index("--anchors"); ANCH = args[i + 1]; del args[i:i + 2]
 if "--anchors-csv" in args:
     i = args.index("--anchors-csv"); ANCH_CSV = args[i + 1]; del args[i:i + 2]
+OSM = None
+if "--osm" in args:
+    i = args.index("--osm"); OSM = args[i + 1]; del args[i:i + 2]
 src, dst = args[0], args[1]
 BOX = [float(x) for x in args[2:6]] if len(args) >= 6 else [42.3, -2.2, 45.3, 2.2]
 
@@ -172,7 +175,37 @@ def load_anchors(out, anchors_path, csv_path):
             line = m.group(1).zfill(6)
             if line in out:
                 per.setdefault(line, []).append((la / 1e5, lo / 1e5, int(m.group(2)) * 1000 + int(m.group(3))))
-    if csv_path:
+    # Les coordonnées de la liste SNCF sont calculées depuis le PK (même décalage que le tracé) :
+    # elles ne servent de repère qu'une fois recalées sur le vrai croisement route/voie d'OpenStreetMap.
+    osm = {}
+    if OSM:
+        try:
+            for ln in open(OSM, encoding="utf-8"):
+                pr = ln.strip().split("\t")
+                try:
+                    la, lo = float(pr[0]), float(pr[1])
+                except (ValueError, IndexError):
+                    continue
+                osm.setdefault((round(la, 2), round(lo, 2)), []).append((la, lo))
+        except Exception as e:
+            print("PK : croisements OSM illisibles :", e)
+    def snap(lat, lon):
+        c = []
+        for dy in (-0.01, 0, 0.01):
+            for dx in (-0.01, 0, 0.01):
+                for q in osm.get((round(lat + dy, 2), round(lon + dx, 2)), []):
+                    c.append((dist((lon, lat), (q[1], q[0])), q))
+        c.sort(key=lambda x: x[0])
+        if not c or c[0][0] > 300:
+            return None
+        first = c[0][1]
+        # sur une double voie, OSM a un point par voie au même passage : on les regroupe (< 30 m)
+        others = [x for x in c[1:] if dist((x[1][1], x[1][0]), (first[1], first[0])) > 30]
+        if others and others[0][0] < max(2 * c[0][0], 120):
+            return None          # deux passages possibles : on ne devine pas
+        return first
+    n_csv = 0
+    if csv_path and osm:
         import csv
         try:
             with open(csv_path, encoding="utf-8-sig") as f:
@@ -185,10 +218,12 @@ def load_anchors(out, anchors_path, csv_path):
                         lat, lon = float(r.get("y_wgs84") or ""), float(r.get("x_wgs84") or "")
                     except ValueError:
                         continue
-                    if pk is not None:
-                        per.setdefault(line, []).append((lat, lon, pk))
+                    q = snap(lat, lon) if pk is not None else None
+                    if q:
+                        per.setdefault(line, []).append((q[0], q[1], pk)); n_csv += 1
         except Exception as e:
             print("PK : liste SNCF des PN illisible :", e)
+    print(f"PK : {n_csv} PN de la liste SNCF recalés sur OpenStreetMap et utilisés comme repères")
     return per
 
 
