@@ -570,7 +570,7 @@ function updateLabels(){
   const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   for(let i = 0; i < PN.length && items.length < 250; i++){
     const p = PN[i];
-    if(!b.contains([p.lat, p.lon]) || (lineFilter && p.ligne !== lineFilter)) continue;
+    if(!b.contains([p.lat, p.lon]) || !onLine(p.ligne)) continue;
     if(markers[i] && !map.hasLayer(markers[i])) continue;  // still inside a cluster
     items.push(L.marker([p.lat, p.lon], {interactive:false, keyboard:false,
       icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="lbl' + size + (p.kind === 'poi' ? ' poi' : '') + '">' + (favOf(p) && favOf(p).f ? '★ ' : '') + esc(p.title) + (p.ligne !== '—' ? ' <span>' + p.ligne + (showPk && p.pk !== '—' ? ' · PK ' + p.pk : '') + '</span>' : (showPk && p.pk !== '—' ? ' <span>PK ' + p.pk + '</span>' : '')) + '</div>'})}));
@@ -653,12 +653,12 @@ function drawPkMarks(){
   pkLayer.clearLayers();
   // Les bornes apparaissent en zoomant (un cran plus tôt qu'au début) : tous les 2 km, puis 1 km, 500 m et 100 m de très près.
   // Les bornes n'apparaissent qu'en zoomant d'assez près : tous les 1 km, puis 500 m, puis 100 m.
-  const z = map.getZoom(); if(z < 13 || !Object.keys(PKD).length) return;
+  const z = map.getZoom(); if(z < 14 || !Object.keys(PKD).length) return;
   const step = z >= 16 ? 100 : z >= 15 ? 500 : 1000;
   const sz = '';
   const b = map.getBounds().pad(0.1), seen = new Set(); let n = 0;
   for(const line in PKD){
-    if(lineFilter && line !== lineFilter) continue;
+    if(!onLine(line)) continue;
     for(const sg of PKD[line]){
       const a = sg.p;
       for(let i = 0; i + 5 < a.length && n < 600; i += 3){
@@ -773,18 +773,18 @@ function search(force){
   if(mpk && Object.keys(PKD).length){
     const km = mpk[2] !== undefined ? mpk[2] : mpk[4], hm = (mpk[2] !== undefined ? mpk[3] : mpk[5]) || '0';
     const pk = (Math.abs(+km) * 1000 + +hm.padEnd(3, '0')) * (km.startsWith('-') ? -1 : 1);
-    let line = mpk[1] ? mpk[1].padStart(6, '0') : lineFilter, at = line ? pkLocate(line, pk) : null;
-    if(!line){
+    const typed = mpk[1] ? mpk[1].padStart(6, '0') : '';
+    let hits = [];
+    for(const l of typed ? [typed] : lineFilter ? lineGroup(lineFilter) : []){ const p = pkLocate(l, pk); if(p) hits.push({l, p}); }
+    if(!typed && !lineFilter){
       const c = map.getCenter(); let best = null;
       for(const l in PKD){ const p = pkLocate(l, pk); if(p){ const d = map.distance(c, [p.lat, p.lon]); if(!best || d < best.d) best = {l, p, d}; } }
-      if(best){ line = best.l; at = best.p; }
+      if(best) hits = [best];
     }
-    const go = () => { box.style.display = 'none'; $('q').blur(); map.flyTo([at.lat, at.lon], Math.max(map.getZoom(), 16), {duration:.6}); setTimeout(() => openPoint({lat:at.lat, lng:at.lon, onRail:true, name:''}), 700); };
-    box.innerHTML = at ? '<button id="pkGo"><div><b>Ligne ' + line + ' · PK ' + pkFmt(pk) + '</b><br><span>Aller à cet endroit (précision ≈ 10 à 20 m)</span></div></button>'
-      : '<div class="empty">PK ' + pkFmt(pk) + ' introuvable' + (line ? ' sur la ligne ' + line + (PKD[line] ? '' : ' (ligne absente des données PK)') : '') + '</div>';
-    if(at) $('pkGo').onclick = go;
+    box.innerHTML = hits.length ? hits.map((h, i) => '<button data-pk="' + i + '"><div><b>Ligne ' + h.l + ' · PK ' + pkFmt(pk) + '</b><br><span>Aller à cet endroit (précision ≈ 10 à 20 m)</span></div></button>').join('')
+      : '<div class="empty">PK ' + pkFmt(pk) + ' introuvable' + (typed || lineFilter ? ' sur la ligne ' + (typed || lineName(lineFilter)) : '') + '</div>';
+    box.querySelectorAll('button[data-pk]').forEach(b => b.onclick = () => { const at = hits[+b.dataset.pk].p; box.style.display = 'none'; $('q').blur(); map.flyTo([at.lat, at.lon], Math.max(map.getZoom(), 16), {duration:.6}); setTimeout(() => openPoint({lat:at.lat, lng:at.lon, onRail:true, name:''}), 700); });
     box.style.display = 'block';
-    if(at && force === 'enter') go();
     return;
   }
   const wantPN = /\bpn\s*(\S+)/.exec(q);
@@ -793,32 +793,37 @@ function search(force){
   const lim = lineFilter ? 1000 : 40;
   for(let i = 0; i < PN.length && out.length < lim; i++){
     const p = PN[i];
-    if(lineFilter && p.ligne !== lineFilter) continue;
+    if(!onLine(p.ligne)) continue;
     if(wantPN){ const t = norm(p.title).match(/^pn\s+(\S+)/); if(!t || t[1] !== wantPN[1]) continue; }
     const fn = favOf(p); const key = fn && fn.note ? p.key + ' ' + norm(fn.note) : p.key;
     if(toks.every(t => key.includes(t))) out.push(i);
   }
   if(lineFilter) out.sort((a, b) => pkNum(PN[a]) - pkNum(PN[b]));
-  const head = lineFilter ? '<div class="empty" style="padding:10px 14px">Ligne ' + lineFilter + ' · ' + out.length + ' résultat' + (out.length > 1 ? 's' : '') + ' (tri par PK)</div>' : '';
+  const head = lineFilter ? '<div class="empty" style="padding:10px 14px">Ligne ' + lineName(lineFilter) + ' · ' + out.length + ' résultat' + (out.length > 1 ? 's' : '') + ' (tri par PK)</div>' : '';
   let pkTop = '';
   const bare = /^(\d{1,3})$/.exec(q);
-  const pkAt = bare && lineFilter ? pkLocate(lineFilter, +bare[1] * 1000) : null;
-  if(pkAt) pkTop = '<button id="pkGo"><div><b>PK ' + bare[1] + '+000 · ligne ' + lineFilter + '</b><br><span>Aller à ce point kilométrique</span></div></button>';
+  const pkHits = bare && lineFilter ? lineGroup(lineFilter).map(l => ({l, p:pkLocate(l, +bare[1] * 1000)})).filter(h => h.p) : [];
+  pkTop = pkHits.map((h, i) => '<button data-pk="' + i + '"><div><b>PK ' + bare[1] + '+000 · ligne ' + h.l + '</b><br><span>Aller à ce point kilométrique</span></div></button>').join('');
   box.innerHTML = pkTop + head + (out.length ? out.map(i => '<button data-i="' + i + '"><div><b>' + PN[i].title + '</b><br><span>' + [PN[i].ligne !== '—' ? 'Ligne ' + PN[i].ligne : '', PN[i].voie !== '—' ? 'voie ' + PN[i].voie : '', PN[i].pk !== '—' ? 'PK ' + PN[i].pk : '', PN[i].kind === 'poi' ? 'point d\'intérêt' : '', PN[i].com].filter(Boolean).join(' · ') + '</span></div></button>').join('')
     : '<div class="empty">Aucun passage à niveau trouvé</div>');
   box.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => goTo(+b.dataset.i));
-  if(pkAt) $('pkGo').onclick = () => { box.style.display = 'none'; $('q').blur(); map.flyTo([pkAt.lat, pkAt.lon], Math.max(map.getZoom(), 16), {duration:.6}); setTimeout(() => openPoint({lat:pkAt.lat, lng:pkAt.lon, onRail:true, name:''}), 700); };
+  box.querySelectorAll('button[data-pk]').forEach(b => b.onclick = () => { const at = pkHits[+b.dataset.pk].p; box.style.display = 'none'; $('q').blur(); map.flyTo([at.lat, at.lon], Math.max(map.getZoom(), 16), {duration:.6}); setTimeout(() => openPoint({lat:at.lat, lng:at.lon, onRail:true, name:''}), 700); });
   box.style.display = 'block';
 }
 
 
 /* ---- line filter ---- */
 let lineFilter = '';
+// Lignes regroupées : choisir l'une affiche aussi l'autre (PN, bornes PK, recherche).
+const LINE_GROUPS = [['650000', '656000']];
+const lineGroup = l => (LINE_GROUPS.find(g => g.includes(l)) || [l]);
+const onLine = l => !lineFilter || lineGroup(lineFilter).includes(l);
+const lineName = l => lineGroup(l).join(' + ');
 const pkNum = p => { const m = String(p.pk).match(/(\d+)\+(\d+)/); return m ? +m[1] + m[2] / 1000 : 1e9; };
 function setChips(){
-  $('lineLbl').textContent = lineFilter ? 'Ligne ' + lineFilter : 'Ligne : toutes';
+  $('lineLbl').textContent = lineFilter ? 'Ligne ' + lineName(lineFilter) : 'Ligne : toutes';
   $('lineBtn').classList.toggle('on', !!lineFilter);
-  $('q').placeholder = lineFilter ? 'Rechercher un PN sur la ' + lineFilter + '…' : 'Rechercher : PN, ligne, PK, commune…';
+  $('q').placeholder = lineFilter ? 'Rechercher un PN sur la ' + lineName(lineFilter) + '…' : 'Rechercher : PN, ligne, PK, commune…';
 }
 function applyLine(l){
   lineFilter = l || '';
@@ -827,11 +832,11 @@ function applyLine(l){
   closeSheet();
   cluster.clearLayers();
   const idx = [];
-  markers.forEach((m, i) => { if(!lineFilter || PN[i].ligne === lineFilter) idx.push(i); });
+  markers.forEach((m, i) => { if(onLine(PN[i].ligne)) idx.push(i); });
   cluster.addLayers(idx.map(i => markers[i]));
   setChips();
   const nPN = idx.filter(i => PN[i].kind !== 'poi').length;
-  $('count').innerHTML = '<b>' + nPN.toLocaleString('fr-FR') + '</b> passages à niveau' + (lineFilter ? ' · ligne ' + lineFilter : '');
+  $('count').innerHTML = '<b>' + nPN.toLocaleString('fr-FR') + '</b> passages à niveau' + (lineFilter ? ' · ligne ' + lineName(lineFilter) : '');
   updateLabels();
   $('q').value = ''; $('clear').style.display = 'none'; $('results').style.display = 'none';
   if(lineFilter && idx.length) map.fitBounds(L.latLngBounds(idx.map(i => [PN[i].lat, PN[i].lon])), {padding:[30, 30], maxZoom:13});
@@ -945,11 +950,11 @@ function renderNear(){
   if(!meMarker){ $('nearMsg').style.display = 'block'; $('nearMsg').textContent = 'Recherche de ta position… (active la localisation du téléphone)'; $('nearList').innerHTML = ''; return; }
   $('nearMsg').style.display = 'none';
   const me = meMarker.getLatLng(), res = [];
-  PN.forEach((p, i) => { if(p.kind === 'poi' || (lineFilter && p.ligne !== lineFilter)) return; if(Math.abs(p.lat - me.lat) > 0.5 || Math.abs(p.lon - me.lng) > 0.7) return; res.push([distKm(me.lat, me.lng, p.lat, p.lon), i]); });
+  PN.forEach((p, i) => { if(p.kind === 'poi' || !onLine(p.ligne)) return; if(Math.abs(p.lat - me.lat) > 0.5 || Math.abs(p.lon - me.lng) > 0.7) return; res.push([distKm(me.lat, me.lng, p.lat, p.lon), i]); });
   res.sort((a, b) => a[0] - b[0]);
   $('nearList').innerHTML = res.slice(0, 15).map(([d, i]) => { const p = PN[i], br = bearing(me.lat, me.lng, p.lat, p.lon);
     return '<button data-i="' + i + '" style="display:flex;align-items:center;gap:10px"><div><b>' + (favOf(p) && favOf(p).f ? '★ ' : '') + p.title + '</b><span>' + [p.ligne !== '—' ? 'Ligne ' + p.ligne : '', p.pk !== '—' ? 'PK ' + p.pk : '', p.com].filter(Boolean).join(' · ') + '</span></div><div class="dist">' + fmtDist(d) + '<small><span class="arrow" style="transform:rotate(' + Math.round(br) + 'deg)">↑</span> ' + DIRS[Math.round(br / 45) % 8] + '</small></div></button>'; }).join('')
-    || '<div class="empty">Aucun PN à moins de 50 km' + (lineFilter ? ' sur la ligne ' + lineFilter : '') + '.</div>';
+    || '<div class="empty">Aucun PN à moins de 50 km' + (lineFilter ? ' sur la ligne ' + lineName(lineFilter) : '') + '.</div>';
   $('nearList').querySelectorAll('button').forEach(b => b.onclick = () => { $('near').classList.remove('open'); goTo(+b.dataset.i); });
 }
 let nearTimer = null;
