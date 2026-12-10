@@ -652,10 +652,10 @@ function drawPkMarks(){
   if(!pkLayer) pkLayer = L.layerGroup().addTo(map);
   pkLayer.clearLayers();
   // Les bornes apparaissent en zoomant (un cran plus tôt qu'au début) : tous les 2 km, puis 1 km, 500 m et 100 m de très près.
-  const z = map.getZoom(); if(z < 8 || !Object.keys(PKD).length) return;
-  // De près : bornes normales ; en dézoomant elles restent, plus petites et plus espacées.
-  const step = z >= 16 ? 100 : z >= 15 ? 500 : z >= 13 ? 1000 : z >= 12 ? 2000 : z >= 11 ? 5000 : z >= 10 ? 10000 : 20000;
-  const sz = z >= 12 ? '' : z >= 10 ? ' s' : ' xs';
+  // Les bornes n'apparaissent qu'en zoomant d'assez près : tous les 1 km, puis 500 m, puis 100 m.
+  const z = map.getZoom(); if(z < 13 || !Object.keys(PKD).length) return;
+  const step = z >= 16 ? 100 : z >= 15 ? 500 : 1000;
+  const sz = '';
   const b = map.getBounds().pad(0.1), seen = new Set(); let n = 0;
   for(const line in PKD){
     if(lineFilter && line !== lineFilter) continue;
