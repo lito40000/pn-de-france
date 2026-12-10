@@ -9,8 +9,8 @@
   if(T && isFinite(T.lat) && isFinite(T.lon) && navigator.geolocation && !navigator.geolocation.__pn){
     var pos = function(){ return {coords:{latitude:T.lat, longitude:T.lon, accuracy:5, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()}; };
     var g = {__pn:1,
-      getCurrentPosition:function(ok){ setTimeout(function(){ ok(pos()); }, 50); },
-      watchPosition:function(ok){ setTimeout(function(){ ok(pos()); }, 50); return 1; },
+      getCurrentPosition:function(ok){ window.__pnGeoAt = Date.now(); setTimeout(function(){ ok(pos()); }, 50); },
+      watchPosition:function(ok){ window.__pnGeoAt = Date.now(); setTimeout(function(){ ok(pos()); }, 50); return 1; },
       clearWatch:function(){}};
     try { Object.defineProperty(navigator, 'geolocation', {configurable:true, get:function(){ return g; }}); } catch(e){}
   }
@@ -80,12 +80,34 @@
       }
       return null;
     };
+    // Apprentissage : la première fois, l'agent touche lui-même le bouton de géolocalisation d'Imajnet ;
+    // on retient ce bouton (il a déclenché la géolocalisation) pour appuyer dessus tout seul les fois suivantes.
+    var KEY = '__pn_geoSel';
+    var selOf = function(e){
+      var parts = [];
+      for(var n = e, k = 0; n && n.nodeType === 1 && n !== document.body && k < 6; n = n.parentElement, k++){
+        var cls = (typeof n.className === 'string' ? n.className : (n.className && n.className.baseVal) || '').trim().split(/\s+/)
+          .filter(function(c){ return c && !/^(ng-|cdk-|mat-focus|active|hover|focus|selected|is-|ripple)/.test(c) && !/\d{3,}/.test(c); }).slice(0, 3);
+        var part = n.tagName.toLowerCase() + (n.id && !/\d{3,}/.test(n.id) ? '#' + n.id : '') + cls.map(function(c){ return '.' + CSS.escape(c); }).join('');
+        parts.unshift(part); if(n.id && !/\d{3,}/.test(n.id)) break;
+      }
+      return parts.join(' > ');
+    };
+    var learned = function(){ try { var q = localStorage.getItem(KEY); var e = q && document.querySelector(q); return e && vis(e) ? e : null; } catch(err){ return null; } };
+    var auto = false;
+    document.addEventListener('click', function(ev){
+      if(!ev.isTrusted) return;
+      var el = ev.target.closest('button,a,[role=button]') || ev.target, t = Date.now();
+      setTimeout(function(){ if((window.__pnGeoAt || 0) >= t){ try { localStorage.setItem(KEY, selOf(el)); } catch(err){} } }, 1500);
+    }, true);
     var locate = function(){
       if(Date.now() - t1 > 45000) return;
       if(document.querySelector('input[type=password]')){ setTimeout(locate, 1000); return; }
-      var b = findGeo();
+      var b = learned() || findGeo();
       if(!b){ setTimeout(locate, 700); return; }
+      auto = true;
       setTimeout(function(){
+        if((window.__pnGeoAt || 0) > t1) return;   // déjà localisé
         ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function(t){ try { b.dispatchEvent(new MouseEvent(t, {bubbles:true})); } catch(e){} });
         b.click();
       }, 1200);
