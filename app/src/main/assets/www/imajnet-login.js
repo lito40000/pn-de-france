@@ -100,17 +100,39 @@
       var el = ev.target.closest('button,a,[role=button]') || ev.target, t = Date.now();
       setTimeout(function(){ if((window.__pnGeoAt || 0) >= t){ try { localStorage.setItem(KEY, selOf(el)); } catch(err){} } }, 1500);
     }, true);
+    // Bouton rond en bas à droite de la carte (moitié haute de l'écran) : c'est la géolocalisation d'Imajnet.
+    var byPlace = function(){
+      var W = innerWidth, H = innerHeight, best = null;
+      var all = document.querySelectorAll('button,a,[role=button],div,span');
+      for(var i = 0; i < all.length; i++){
+        var e = all[i]; if(!vis(e)) continue;
+        var r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        if(r.width < 24 || r.width > 80 || Math.abs(r.width - r.height) > 8) continue;      // rond / carré, taille d'un bouton
+        if(cx < W - 140 || cy > H * 0.75 || cy < H * 0.15) continue;                       // coin droit, partie carte
+        if(!e.querySelector('svg,img,i,mat-icon,span') && !/[-]/.test(e.textContent || '')) continue;  // contient une icône
+        var br = parseFloat(getComputedStyle(e).borderRadius) || 0;
+        var score = cy + (br >= r.width / 3 ? 200 : 0) + (e.tagName === 'BUTTON' ? 50 : 0);
+        if(!best || score > best.s) best = {e:e, s:score};
+      }
+      return best && best.e;
+    };
+    var press = function(b){
+      var r = b.getBoundingClientRect(), o = {bubbles:true, cancelable:true, clientX:r.left + r.width / 2, clientY:r.top + r.height / 2, pointerId:1, pointerType:'touch', isPrimary:true};
+      ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function(t){ try { b.dispatchEvent(/^pointer/.test(t) && window.PointerEvent ? new PointerEvent(t, o) : new MouseEvent(t, o)); } catch(e){} });
+      b.click();
+    };
+    var tries = 0, bad = [];
     var locate = function(){
-      if(Date.now() - t1 > 45000) return;
+      if(Date.now() - t1 > 60000 || (window.__pnGeoAt || 0) > t1) return;          // fini, ou déjà localisé
       if(document.querySelector('input[type=password]')){ setTimeout(locate, 1000); return; }
-      var b = learned() || findGeo();
-      if(!b){ setTimeout(locate, 700); return; }
-      auto = true;
+      var b = [learned(), findGeo(), byPlace()].filter(function(x){ return x && bad.indexOf(x) < 0; })[0];
+      if(!b || tries >= 6){ if(tries < 6) setTimeout(locate, 700); return; }
+      tries++; auto = true;
       setTimeout(function(){
-        if((window.__pnGeoAt || 0) > t1) return;   // déjà localisé
-        ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function(t){ try { b.dispatchEvent(new MouseEvent(t, {bubbles:true})); } catch(e){} });
-        b.click();
-      }, 1200);
+        if((window.__pnGeoAt || 0) > t1) return;
+        press(b);
+        setTimeout(function(){ if((window.__pnGeoAt || 0) <= t1) bad.push(b); locate(); }, 2500);   // pas de géolocalisation : mauvais bouton
+      }, tries === 1 ? 2500 : 300);
     };
     setTimeout(locate, 800);
   }
