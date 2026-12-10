@@ -280,7 +280,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 
 <div class="panel" id="imaj"><div class="phead"><b>Imajnet</b><button class="x" data-close="imaj">✕</button></div>
   <div class="plist">
-    <div class="warn" style="margin:0;background:#10283a;border-color:#245a80;color:#cfe6ff">Ton identifiant et ton mot de passe sont enregistrés <b>uniquement sur ce téléphone</b>, jamais dans l'appli publiée. Copie-les ici puis colle-les sur la page de connexion d'Imajnet.</div>
+    <div class="warn" style="margin:0;background:#10283a;border-color:#245a80;color:#cfe6ff">L'accès Imajnet de l'équipe se remplit tout seul une fois le <b>code d'équipe</b> entré (Sections › Annuaire › 👥). Il est gardé sur ce téléphone et n'est jamais publié en clair. Copie l'identifiant et le mot de passe ici, puis colle-les sur la page de connexion d'Imajnet.</div>
     <label class="ijf">Identifiant<input id="ijU" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="ijf">Mot de passe<span class="ijpw"><input id="ijP" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="ijShow" aria-label="Afficher">👁</button></span></label>
     <div class="ijrow"><button class="sec" id="ijCU">Copier l'identifiant</button><button class="sec" id="ijCP">Copier le mot de passe</button></div>
@@ -344,6 +344,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 <script src="lib/leaflet-maplibre-gl.js"></script>
 <script src="pn.js"></script>
 <script src="s11/index.js" onerror="window.S11=[]"></script>
+<script src="equipe.js" onerror="window.PN_EQUIPE=window.PN_EQUIPE||null"></script>
+<script src="equipe-lib.js" onerror="window.PNE=null"></script>
 <script>
 
 const $ = id => document.getElementById(id);
@@ -386,11 +388,22 @@ function imajnetUrl(p){
     .replace(/\{ligne\}/g, encodeURIComponent(p.ligne)).replace(/\{pk\}/g, encodeURIComponent(pk)).replace(/\{km\}/g, pk.replace('+', '.'));
 }
 $('ijGo').href = IMAJNET_HOME;
+// Accès Imajnet partagé par l'équipe (chiffré, voir equipe-lib.js) : remplace celui du téléphone quand il change.
+function teamImajnet(){
+  if(!window.PNE) return;
+  PNE.sync().then(r => {
+    const ij = r.data && r.data.imajnet; if(!ij) return;
+    const stamp = r.data.updated || '';
+    try { if(localStorage.getItem('imajnet.teamStamp') === stamp) return;
+      localStorage.setItem('imajnet.login', JSON.stringify({u:ij.u || '', p:ij.p || ''})); localStorage.setItem('imajnet.teamStamp', stamp); } catch(e){}
+  }).catch(() => {});
+}
+teamImajnet();
 {
   const K = 'imajnet.login', get = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch(e){ return {}; } };
   const put = () => { try { localStorage.setItem(K, JSON.stringify({u:$('ijU').value.trim(), p:$('ijP').value})); } catch(e){} };
   const cp = async (v, b, lbl) => { if(!v){ b.textContent = 'Rien à copier'; } else { try { await navigator.clipboard.writeText(v); b.textContent = 'Copié ✓'; } catch(e){ b.textContent = 'Copie impossible'; } } setTimeout(() => b.textContent = lbl, 1800); };
-  $('mIJ').onclick = () => { const l = get(); $('ijU').value = l.u || ''; $('ijP').value = l.p || ''; $('ijP').type = 'password'; $('menu').classList.remove('open'); $('imaj').classList.add('open'); };
+  $('mIJ').onclick = () => { teamImajnet(); const l = get(); $('ijU').value = l.u || ''; $('ijP').value = l.p || ''; $('ijP').type = 'password'; $('menu').classList.remove('open'); $('imaj').classList.add('open'); };
   $('ijU').oninput = put; $('ijP').oninput = put;
   $('ijShow').onclick = () => { $('ijP').type = $('ijP').type === 'password' ? 'text' : 'password'; };
   $('ijCU').onclick = e => cp($('ijU').value.trim(), e.currentTarget, 'Copier l\'identifiant');

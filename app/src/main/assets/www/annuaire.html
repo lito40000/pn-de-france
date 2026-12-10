@@ -47,7 +47,7 @@ input{width:100%;background:#0f1720;border:1px solid var(--border);border-radius
 <header>
   <div class="top"><a class="back" href="index.html" aria-label="Retour à la carte">‹</a>
     <h1>Annuaire téléphonique<small id="sub">CAT Puyoo</small></h1>
-    <button class="add imp" id="imp" aria-label="Importer une liste">⇩</button><button class="add" id="add">+ Ajouter</button></div>
+    <button class="add imp" id="eqBtn" aria-label="Équipe">👥</button><button class="add imp" id="imp" aria-label="Importer une liste">⇩</button><button class="add" id="add">+ Ajouter</button></div>
   <div class="search">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Rechercher un nom, une fonction, un numéro…" autocomplete="off">
@@ -70,7 +70,21 @@ input{width:100%;background:#0f1720;border:1px solid var(--border);border-radius
   <textarea id="impT" placeholder="Dupont pro 06 12 34 56 78&#10;Perso 06 98 76 54 32&#10;&#10;Martin 06 11 22 33 44"></textarea>
   <div class="row" style="margin-top:12px"><button class="btn" id="impCancel">Annuler</button><button class="btn pri" id="impGo">Importer</button></div>
 </div></div>
+<div class="sheet" id="eqForm" hidden><div class="in">
+  <h2>Liste de l'équipe</h2>
+  <p class="note" id="eqStat"></p>
+  <label>Code d'équipe<input id="eqCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PUYOO-…"></label>
+  <p class="note">Le même code pour tout le monde. Une fois entré, les numéros et l'accès Imajnet se mettent à jour tout seuls à chaque ouverture de l'appli.</p>
+  <div class="row"><button class="btn" id="eqCancel">Fermer</button><button class="btn pri" id="eqSave">Valider le code</button></div>
+  <details style="margin-top:18px"><summary style="color:var(--muted);font-weight:700">Administrateur : envoyer à toute l'équipe</summary>
+    <p class="note" style="margin-top:10px">Envoie <b>tous les contacts de ce téléphone</b> et l'accès Imajnet (Sections › Imajnet) à toute l'équipe, chiffrés avec le code d'équipe.</p>
+    <label>Jeton GitHub<input id="eqTok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <button class="btn pri" id="eqPub" style="width:100%">Envoyer à toute l'équipe</button>
+  </details>
+</div></div>
 <div id="toast" hidden></div>
+<script src="equipe.js" onerror="window.PN_EQUIPE=window.PN_EQUIPE||null"></script>
+<script src="equipe-lib.js"></script>
 <script src="agents.js" onerror="window.PN_AGENTS=window.PN_AGENTS||[]"></script>
 <script>
 (() => {
@@ -190,8 +204,55 @@ $('#impGo').onclick = () => {
   toast(upd + ' contact' + (upd > 1 ? 's' : '') + ' complété' + (upd > 1 ? 's' : '') + (add ? ', ' + add + ' ajouté' + (add > 1 ? 's' : '') : '') + '.');
 };
 // Android back button
-window.closeSheetIfOpen = () => { if(!$('#impForm').hidden){ $('#impForm').hidden = true; return true; } if(!$('#form').hidden){ closeForm(); return true; } location.href = 'index.html'; return true; };
+window.closeSheetIfOpen = () => { if(!$('#eqForm').hidden){ $('#eqForm').hidden = true; return true; } if(!$('#impForm').hidden){ $('#impForm').hidden = true; return true; } if(!$('#form').hidden){ closeForm(); return true; } location.href = 'index.html'; return true; };
+// ---- Liste partagée de l'équipe ----
+const P = window.PNE;
+const STAT = {ok:'Liste de l\'équipe à jour', nocode:'Entre le code d\'équipe pour recevoir les numéros de tout le monde.', badcode:'Code d\'équipe incorrect.',
+  none:'Aucune liste d\'équipe publiée pour l\'instant.', nocrypto:'Ce téléphone ne permet pas de lire la liste chiffrée.'};
+function mergeTeam(data){
+  if(!data || !Array.isArray(data.contacts)) return;
+  let ch = 0;
+  data.contacts.forEach(x => {
+    const k = norm(x.n), w = k.split(/[\s-]+/)[0];
+    let c = C.find(c => norm(c.n) === k) || C.find(c => norm(c.n).split(/[\s-]+/)[0] === w);
+    if(!c){ c = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n:x.n, r:'', t:'', t2:'', m:''}; C.push(c); ch++; }
+    ['r', 't', 't2', 'm'].forEach(f => { if(x[f] && c[f] !== x[f]){ c[f] = x[f]; ch++; } });
+  });
+  if(ch){ save(); render(); }
+  return ch;
+}
+const when = d => { try { return new Date(d).toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}); } catch(e){ return ''; } };
+let lastStat = '';
+async function syncTeam(quiet){
+  if(!P) return;
+  const r = await P.sync();
+  lastStat = STAT[r.status] + (r.status === 'ok' && r.data && r.data.updated ? ' (envoyée le ' + when(r.data.updated) + ')' : '');
+  $('#eqStat').textContent = lastStat;
+  const ch = r.data ? mergeTeam(r.data) : 0;
+  if(!quiet && r.status !== 'ok') toast(STAT[r.status]);
+  else if(ch) toast('Liste de l\'équipe mise à jour.');
+}
+$('#eqBtn').onclick = () => { $('#eqCode').value = P ? P.code() : ''; $('#eqTok').value = P ? P.token() : ''; $('#eqStat').textContent = lastStat || (P && P.code() ? '' : STAT.nocode); $('#eqForm').hidden = false; };
+$('#eqCancel').onclick = () => { $('#eqForm').hidden = true; };
+$('#eqForm').addEventListener('click', e => { if(e.target.id === 'eqForm') $('#eqForm').hidden = true; });
+$('#eqSave').onclick = async () => { P.setCode($('#eqCode').value); $('#eqStat').textContent = 'Vérification…'; await syncTeam(false); };
+$('#eqPub').onclick = async () => {
+  const b = $('#eqPub'); P.setToken($('#eqTok').value); if($('#eqCode').value.trim() && $('#eqCode').value.trim().toUpperCase().replace(/\s+/g, '') !== P.code()) P.setCode($('#eqCode').value);
+  if(!C.length){ toast('Aucun contact à envoyer.'); return; }
+  b.disabled = true; b.textContent = 'Envoi…';
+  try {
+    let ij = null; try { ij = JSON.parse(localStorage.getItem('imajnet.login')); } catch(e){}
+    const prev = P.cached() || {};
+    const data = {contacts:C.map(c => ({n:c.n, r:c.r || '', t:c.t || '', t2:c.t2 || '', m:c.m || ''})), imajnet:(ij && (ij.u || ij.p)) ? {u:ij.u || '', p:ij.p || ''} : (prev.imajnet || null)};
+    await P.publish(data);
+    lastStat = STAT.ok + ' (envoyée le ' + when(new Date()) + ')'; $('#eqStat').textContent = lastStat;
+    toast('Envoyé : ' + C.length + ' contacts' + (data.imajnet ? ' + accès Imajnet' : '') + '.');
+  } catch(e){ toast(e.message || 'Envoi impossible.'); }
+  b.disabled = false; b.textContent = 'Envoyer à toute l\'équipe';
+};
+
 render();
+syncTeam(true);
 })();
 </script>
 </body>
