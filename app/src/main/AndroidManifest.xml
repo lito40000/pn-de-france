@@ -22,5 +22,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ImajnetActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode" />
     </application>
 </manifest>

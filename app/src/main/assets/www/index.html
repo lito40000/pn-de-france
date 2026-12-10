@@ -410,7 +410,17 @@ teamImajnet();
   $('ijCP').onclick = e => cp($('ijP').value, e.currentTarget, 'Copier le mot de passe');
 }
 // Sans lien direct, on copie ligne + PK + GPS pour pouvoir les coller dans la recherche d'Imajnet.
+// Dans l'appli Android : Imajnet s'ouvre dans l'appli, connexion gardée et remplie automatiquement.
+function openImajInApp(e){
+  if(!window.PNImaj) return false;
+  e.preventDefault();
+  let l = {}; try { l = JSON.parse(localStorage.getItem('imajnet.login')) || {}; } catch(err){}
+  try { PNImaj.open(e.currentTarget.href || IMAJNET_HOME, l.u || '', l.p || ''); } catch(err){ return false; }
+  return true;
+}
+$('ijGo').addEventListener('click', openImajInApp);
 document.getElementById('vIJ').addEventListener('click', e => {
+  openImajInApp(e);
   if(IMAJNET_AT) return;
   try { navigator.clipboard.writeText(e.currentTarget.dataset.copy || ''); $('count').textContent = 'Ligne, PK et GPS copiés : colle-les dans Imajnet'; } catch(err){}
 });

@@ -100,6 +100,14 @@ public class MainActivity extends Activity {
         else web.loadUrl(url);
     }
 
+    /** Ouvre Imajnet dans l'appli (connexion gardée, identifiant et mot de passe remplis automatiquement). */
+    public class ImajBridge {
+        @JavascriptInterface
+        public void open(String url, String user, String pass) {
+            runOnUiThread(() -> startActivity(ImajnetActivity.intent(MainActivity.this, url, user, pass)));
+        }
+    }
+
     public class UpdBridge {
         @JavascriptInterface
         public void reload() { runOnUiThread(() -> loadPage(currentPage)); }
@@ -133,6 +141,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(cache, "PNCache");
         web.addJavascriptInterface(new LocBridge(), "PNLoc");
         web.addJavascriptInterface(new UpdBridge(), "PNUpd");
+        web.addJavascriptInterface(new ImajBridge(), "PNImaj");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -187,6 +196,7 @@ public class MainActivity extends Activity {
             if (WebUpdater.file(this, u) != null) { loadPage(u); return true; }
             return false;
         }
+        if (ImajnetActivity.isImajnet(uri)) { startActivity(ImajnetActivity.intent(this, uri.toString(), "", "")); return true; }
         Intent i = new Intent(Intent.ACTION_VIEW, uri);
         if ("google.navigation".equals(scheme)) i.setPackage("com.google.android.apps.maps");
         try {
