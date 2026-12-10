@@ -99,7 +99,7 @@
   };
   window.__pnHold = function(dir){
     clearTimeout(holdT);
-    if(!dir){ Q.held = false; return; }
+    if(!dir){ Q.held = false; if(Q.release){ Q.release(); Q.release = null; } return; }
     if(Q.dir !== dir){ Q.dir = dir; Q.left = 0; taps = []; }
     var now = Date.now();
     if(taps.length && now - taps[taps.length - 1] > HOLD.tapWindow) taps = [];
@@ -112,6 +112,21 @@
     // Si le PK ne bouge plus (Imajnet saturé), on ralentit un peu ; s'il repart, on réaccélère.
     holdT = setTimeout(function(){
       Q.held = true; Q.left = 0;
+      // 1) On garde le doigt appuyé sur la flèche d'Imajnet : il défile alors à sa propre vitesse (la plus rapide).
+      var arrow = window.__pnArrow(dir), pk0 = pkText();
+      if(arrow && HOLD.native !== false){
+        window.__pnFinger(arrow, 'down');
+        Q.release = function(){ window.__pnFinger(arrow, 'up'); };
+        holdT = setTimeout(function(){
+          if(!Q.held) return;
+          if(pkText() !== pk0) return;            // ça défile tout seul : on laisse appuyé jusqu'au relâchement
+          Q.release(); Q.release = null; rafale(); // Imajnet ne défile pas en appui maintenu : rafale d'appuis
+        }, 900);
+        return;
+      }
+      rafale();
+    }, HOLD.longAfter);
+    function rafale(){
       var d = HOLD.fastStart, lastPk = pkText(), lastMove = Date.now();
       var fire = function(){
         if(!Q.held || Q.dir !== dir) return;
@@ -122,11 +137,12 @@
         holdT = setTimeout(fire, d);
       };
       fire();
-    }, HOLD.longAfter);
+    }
   };
   // Boutons de volume (appli Android) : +1 avance d'une photo, -1 recule.
   // On touche les flèches rondes ↑ / ↓ en bas à gauche de la photo ; sinon flèches du clavier.
-  window.__pnStep = function(dir){
+  // Flèche ↑ (dir > 0) ou ↓ (dir < 0) en bas à gauche de la photo.
+  window.__pnArrow = function(dir){
     var W = innerWidth, H = innerHeight, c = [];
     var all = document.querySelectorAll('button,a,[role=button],div,span');
     for(var i = 0; i < all.length; i++){
@@ -138,12 +154,32 @@
       c.push(e);
     }
     c.sort(function(a, b){ return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
-    var b = c.length >= 2 ? (dir > 0 ? c[0] : c[1]) : null;
-    if(b){
-      var r = b.getBoundingClientRect(), o = {bubbles:true, cancelable:true, clientX:r.left + r.width / 2, clientY:r.top + r.height / 2, pointerId:1, pointerType:'touch', isPrimary:true};
-      ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function(t){ try { b.dispatchEvent(/^pointer/.test(t) && window.PointerEvent ? new PointerEvent(t, o) : new MouseEvent(t, o)); } catch(e){} });
-      b.click(); return;
-    }
+    return c.length >= 2 ? (dir > 0 ? c[0] : c[1]) : null;
+  };
+  // Envoie un appui (down / up) au plus profond élément sous le centre de la flèche, comme un vrai doigt.
+  var fingerOn = null;
+  window.__pnFinger = function(b, phase){
+    var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    var t = phase === 'down' ? (document.elementFromPoint(x, y) || b) : (fingerOn || b);
+    if(!b.contains(t) && !t.contains(b)) t = b;
+    fingerOn = phase === 'down' ? t : null;
+    var o = {bubbles:true, cancelable:true, composed:true, clientX:x, clientY:y, screenX:x, screenY:y, pointerId:1, pointerType:'touch', isPrimary:true, button:0, buttons:phase === 'down' ? 1 : 0};
+    var types = phase === 'down' ? ['pointerdown', 'touchstart', 'mousedown'] : ['pointerup', 'touchend', 'mouseup'];
+    types.forEach(function(ty){
+      try {
+        if(/^pointer/.test(ty) && window.PointerEvent) t.dispatchEvent(new PointerEvent(ty, o));
+        else if(/^touch/.test(ty) && window.Touch && window.TouchEvent){
+          var tc = new Touch({identifier:1, target:t, clientX:x, clientY:y, screenX:x, screenY:y, pageX:x + scrollX, pageY:y + scrollY});
+          t.dispatchEvent(new TouchEvent(ty, {bubbles:true, cancelable:true, composed:true, touches:phase === 'down' ? [tc] : [], targetTouches:phase === 'down' ? [tc] : [], changedTouches:[tc]}));
+        }
+        else if(/^mouse/.test(ty)) t.dispatchEvent(new MouseEvent(ty, o));
+      } catch(e){}
+    });
+    return t;
+  };
+  window.__pnStep = function(dir){
+    var b = window.__pnArrow(dir);
+    if(b){ window.__pnFinger(b, 'down'); var t = window.__pnFinger(b, 'up'); try { t.click(); } catch(e){ b.click(); } return; }
     var k = dir > 0 ? 'ArrowUp' : 'ArrowDown', kc = dir > 0 ? 38 : 40;
     [document.activeElement || document.body, document].forEach(function(t){
       ['keydown', 'keyup'].forEach(function(ty){ try { t.dispatchEvent(new KeyboardEvent(ty, {key:k, code:k, keyCode:kc, which:kc, bubbles:true})); } catch(e){} });
