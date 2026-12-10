@@ -197,13 +197,17 @@ public class ImajnetActivity extends Activity {
         keyHeld = true;
         stepDir = dir;
         if (web == null) return;
-        web.evaluateJavascript("(window.__pnArrowXY&&window.__pnArrowXY(" + dir + "))||''", v -> {
+        web.evaluateJavascript("(window.__pnArrowXY&&window.__pnArrowXY(" + dir + ",1))||''", v -> {
             String xy = v == null ? "" : v.replace("\"", "");
             String[] p = xy.split(",");
-            if (p.length == 2) {
+            if (p.length == 2 || p.length == 4) {
                 try {
                     touchX = Float.parseFloat(p[0]);
                     touchY = Float.parseFloat(p[1]);
+                    if (p.length == 4) {   // position en px CSS + taille de la page : on convertit avec la taille réelle de la vue
+                        float cw = Float.parseFloat(p[2]), ch = Float.parseFloat(p[3]);
+                        if (cw > 0 && ch > 0) { touchX = touchX * web.getWidth() / cw; touchY = touchY * web.getHeight() / ch; }
+                    }
                     touch(android.view.MotionEvent.ACTION_DOWN);
                     touching = true;
                     if (!keyHeld) { touch(android.view.MotionEvent.ACTION_UP); touching = false; }   // touche déjà relâchée

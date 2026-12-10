@@ -241,12 +241,20 @@
   };
   // Pour l'appli Android : position (en pixels écran de la page) du centre de la flèche ↑ / ↓,
   // où elle pose un vrai doigt quand on appuie sur le volume. Mettre window.__pnVolTouch = false pour revenir à l'ancienne méthode.
-  window.__pnArrowXY = function(dir){
+  window.__pnArrowXY = function(dir, cssOk){
     if(window.__pnVolTouch === false) return '';
     var b = window.__pnArrow(dir); if(!b) return '';
-    var r = b.getBoundingClientRect(), k = window.devicePixelRatio || 1, vv = window.visualViewport;
-    var sc = vv ? vv.scale : 1, ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
-    return Math.round(((r.left + r.width / 2) - ox) * sc * k) + ',' + Math.round(((r.top + r.height / 2) - oy) * sc * k);
+    var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    // Point rouge un instant à l'endroit touché (pour vérifier que le doigt tombe bien sur la flèche).
+    try {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#ff2d2d;box-shadow:0 0 0 3px #fff;left:' + x + 'px;top:' + y + 'px';
+      document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 400);
+    } catch(e){}
+    // Nouvelle appli : px CSS + taille de la page (l'appli convertit) ; ancienne : px écran estimés.
+    if(cssOk) return Math.round(x) + ',' + Math.round(y) + ',' + innerWidth + ',' + innerHeight;
+    var k = window.devicePixelRatio || 1;
+    return Math.round(x * k) + ',' + Math.round(y * k);
   };
   window.__pnLearned = function(){ try { return JSON.parse(localStorage.getItem('__pn_holdLearn')); } catch(e){ return null; } };
   window.__pnStep = function(dir){
