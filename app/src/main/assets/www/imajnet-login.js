@@ -74,8 +74,7 @@
       var r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       if(r.width < 24 || r.width > 80 || Math.abs(r.width - r.height) > 8) continue;
       if(cx > W * 0.13 || cy < H * 0.55) continue;
-      if(!e.querySelector('svg,img,i,mat-icon,span') && !/[-←-⇿]/.test(e.textContent || '')) continue;
-      if(c.some(function(x){ return x.contains(e) || e.contains(x); })){ c = c.filter(function(x){ return !e.contains(x); }); }
+      if(c.some(function(x){ return x.contains(e) || e.contains(x) || Math.abs(x.getBoundingClientRect().top - r.top) < 6; })) continue;   // un seul élément par bouton
       c.push(e);
     }
     c.sort(function(a, b){ return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });

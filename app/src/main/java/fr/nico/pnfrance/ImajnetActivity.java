@@ -154,6 +154,18 @@ public class ImajnetActivity extends Activity {
         if (web != null) web.evaluateJavascript("window.__pnStep&&window.__pnStep(" + dir + ")", null);
     }
 
+    /** Les touches de volume passent par ici avant la page (la WebView pourrait sinon les garder). */
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent ev) {
+        int code = ev.getKeyCode();
+        if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (ev.getAction() == android.view.KeyEvent.ACTION_DOWN) return onKeyDown(code, ev);
+            if (ev.getAction() == android.view.KeyEvent.ACTION_UP) return onKeyUp(code, ev);
+            return true;
+        }
+        return super.dispatchKeyEvent(ev);
+    }
+
     @Override
     public boolean onKeyDown(int code, android.view.KeyEvent ev) {
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
