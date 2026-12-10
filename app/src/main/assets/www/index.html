@@ -97,6 +97,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .views{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .views a{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px;border-radius:12px;border:1px solid #34495a;background:#1b2833;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
 .views a:active{transform:scale(.97)}
+.views a.full{grid-column:1/-1;border-color:#7a4b9c;background:#2a1f36}
 .coords{margin-top:10px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 .coords code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
 .coords button{margin-left:auto;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
@@ -250,6 +251,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
     <button id="mS11" class="sec"><i>📄</i><div><b>Schémas S11 non mis à jour</b><span>Puyoo – Mousserolles · Nay – Lacq · Ligne 650 000</span></div></button>
     <a class="sec" href="https://app.greenway.care/card-authenticated/card-credentials" target="_blank" rel="noopener"><i>⚡</i><div><b>Carte Greenway</b><span>Ouvre ta carte de recharge Greenway (connexion à ton compte)</span></div></a>
     <a class="sec" href="https://carto.tchoo.net/" target="_blank" rel="noopener"><i>🚆</i><div><b>Carto Tchoo</b><span>Les trains en temps réel sur la carte du réseau</span></div></a>
+    <a class="sec" id="mIJ" target="_blank" rel="noopener"><i>🛤️</i><div><b>Imajnet</b><span>Images de la voie (SNCF Réseau)</span></div></a>
     <a class="sec" href="annuaire.html"><i>📞</i><div><b>Annuaire téléphonique</b><span>Appeler, SMS, WhatsApp, e-mail · tes contacts sont gardés</span></div></a>
     <div class="sech">Planning</div>
     <a class="sec sub" href="https://sncf.sharepoint.com/:x:/r/sites/INFRAPOLEAQUITAINE-UTM/CAT%20PUYOO/planning%202026.xlsx?d=w47a50dfbbcbb48b1982e66edc9d7b281&csf=1&web=1&e=40dLgP" target="_blank" rel="noopener"><i>📅</i><div><b>Planning 2026</b><span>CAT Puyoo · Excel SharePoint SNCF</span></div></a>
@@ -307,7 +309,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
     <a class="a" id="nA" target="_blank" rel="noopener">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>Autre GPS</a>
   </div>
-  <div class="views"><a id="vSV" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M9.5 9h5l1 6h-2l-.5 6h-3l-.5-6h-2z"/></svg>Street View</a><a id="vMP" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>Mapillary</a></div>
+  <div class="views"><a id="vSV" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M9.5 9h5l1 6h-2l-.5 6h-3l-.5-6h-2z"/></svg>Street View</a><a id="vMP" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>Mapillary</a><a id="vIJ" class="full" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3 5 21M16 3l3 18M6.5 8h11M6 13h12M5.3 18h13.4"/></svg>Imajnet</a></div>
   <p class="note" id="note"></p>
   <button class="moreBtn" id="moreBtn">Infos et notes ▾</button>
   <div id="more">
@@ -362,6 +364,21 @@ const CLASSES = {'10':'Gardé sans barrières (agent)','11':'Gardé avec barriè
   '17':'Barrières auto + feux (SAL 2)','18':'Barrières auto + feux + îlot (SAL 2)','19':'4 demi-barrières + feux (SAL 4)','20':'Sans barrières ni feux','21':'Feux sans barrières (SAL 0)',
   '31':'Piétons sans portillons','32':'Piétons avec portillons','41':'Privé sans barrières','42':'Privé avec barrières','43':'Privé avec barrières','44':'Privé avec barrières','45':'Privé piétons sans portillons','46':'Privé piétons avec portillons'};
 let COM = [''];
+/* Imajnet : IMAJNET_HOME = page d'accueil ; IMAJNET_AT = lien direct vers un endroit, avec {lat} {lon} {ligne} {pk} (vide si Imajnet n'en accepte pas) */
+const IMAJNET_HOME = 'https://www.imajnet.net/fr/';
+const IMAJNET_AT = '';
+function imajnetUrl(p){
+  if(!IMAJNET_AT) return IMAJNET_HOME;
+  const pk = p.pk.replace(/^≈\s*/, '');
+  return IMAJNET_AT.replace(/\{lat\}/g, p.lat.toFixed(6)).replace(/\{lon\}/g, p.lon.toFixed(6))
+    .replace(/\{ligne\}/g, encodeURIComponent(p.ligne)).replace(/\{pk\}/g, encodeURIComponent(pk)).replace(/\{km\}/g, pk.replace('+', '.'));
+}
+document.getElementById('mIJ').href = IMAJNET_HOME;
+// Sans lien direct, on copie ligne + PK + GPS pour pouvoir les coller dans la recherche d'Imajnet.
+document.getElementById('vIJ').addEventListener('click', e => {
+  if(IMAJNET_AT) return;
+  try { navigator.clipboard.writeText(e.currentTarget.dataset.copy || ''); $('count').textContent = 'Ligne, PK et GPS copiés : colle-les dans Imajnet'; } catch(err){}
+});
 function extra(p, cls, obs, com){
   p.cls = cls || ''; p.obs = obs || ''; p.com = COM[com || 0] || '';
   p.key += ' ' + norm(p.com + ' ' + p.obs);
@@ -459,6 +476,8 @@ function openSheet(i){
   }
   $('vSV').href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + ll;
   $('vMP').href = 'https://www.mapillary.com/app/?lat=' + p.lat.toFixed(6) + '&lng=' + p.lon.toFixed(6) + '&z=17';
+  $('vIJ').href = imajnetUrl(p);
+  $('vIJ').dataset.copy = 'Ligne ' + p.ligne + ' PK ' + p.pk + ' · ' + p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
   $('copy').textContent = 'Copier';
   showFavState(p);
   let moreOpen = false; try { moreOpen = localStorage.getItem('more') === '1'; } catch(e){}
