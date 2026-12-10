@@ -483,7 +483,20 @@ function parseZone(z){
 }
 
 /* Symbole de passage à niveau : le panneau routier « passage à niveau muni de barrières »
-   (triangle rouge, palissade noire). Bord jaune si le PN est en favori. */
+   (triangle rouge, palissade noire), dessiné d'après le panneau officiel. Bord jaune si le PN est en favori. */
+const PN_SIGN = (() => {
+  // Coordonnées relevées sur le panneau (image de 1185 px de large), ramenées au centre du panneau.
+  const cx = 592.5, cy = 953, k = 552.5;
+  const P = (x, y) => [(x - cx) / k, (y - cy) / k];
+  const pick = [412, 502, 594, 685, 780];
+  return {
+    outer: [P(592, 355), P(1145, 1320), P(40, 1320)],
+    inner: [P(592, 470), P(1040, 1248), P(160, 1248)],
+    rails: [[P(352, 900), P(842, 938)], [P(357, 1097), P(842, 1137)]],
+    boards: pick.map(x => [P(x - 27.5, 900), P(x + 27.5, 1180)]),
+    tips: pick.map(x => [P(x - 46, 940), P(x, 855), P(x + 46, 940)])
+  };
+})();
 const PNMarker = L.CircleMarker.extend({
   _updateBounds(){   // zone redessinée assez grande pour tout le panneau (sinon il est coupé)
     const r = this._radius * 2.4 + this._clickTolerance(), p = [r, r];
@@ -492,23 +505,15 @@ const PNMarker = L.CircleMarker.extend({
   _updatePath(){
     const rd = this._renderer;
     if(!rd || !rd._drawing || this._empty()) return;
-    const ctx = rd._ctx, pt = this._point, s = this._radius * 1.45, o = this.options;
-    const h = s * 1.75, top = -h * 0.62, bot = h * 0.38;           // triangle pointe en haut, centré sur le PN
-    const tri = () => { ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(s, bot); ctx.lineTo(-s, bot); ctx.closePath(); };
+    const ctx = rd._ctx, pt = this._point, s = this._radius * 1.75, o = this.options;
+    const poly = (pts) => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0] * s, q[1] * s) : ctx.moveTo(q[0] * s, q[1] * s)); ctx.closePath(); };
     ctx.save(); ctx.translate(pt.x, pt.y); ctx.lineJoin = 'round';
-    tri(); ctx.lineWidth = o.weight + 3.2; ctx.strokeStyle = o.color; ctx.stroke();            // liseré extérieur (blanc / jaune)
-    tri(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = Math.max(2, s * 0.24); ctx.strokeStyle = o.fillColor; ctx.stroke();  // bord rouge
-    // barrière en palissade noire (panneau « passage à niveau muni de barrières »)
-    const fw = s * 1.0, fb = bot - s * 0.2, ft = fb - s * 0.62, n = 5, pw = fw / (n * 1.75), gap = (fw - n * pw) / (n - 1);
+    poly(PN_SIGN.outer); ctx.lineWidth = o.weight + 2.4; ctx.strokeStyle = o.color; ctx.stroke();   // liseré (blanc / jaune)
+    poly(PN_SIGN.outer); ctx.fillStyle = o.fillColor; ctx.fill(); ctx.lineWidth = Math.max(1, s * 0.08); ctx.strokeStyle = o.fillColor; ctx.stroke();  // bord rouge (coins arrondis)
+    poly(PN_SIGN.inner); ctx.fillStyle = '#fff'; ctx.fill();
     ctx.fillStyle = '#111';
-    for(let k = 0; k < n; k++){
-      const x = -fw / 2 + k * (pw + gap);
-      ctx.fillRect(x, ft + pw * 0.9, pw, fb - ft - pw * 0.9);                       // planche
-      ctx.beginPath(); ctx.moveTo(x - pw * 0.45, ft + pw * 1.0); ctx.lineTo(x + pw / 2, ft); ctx.lineTo(x + pw * 1.45, ft + pw * 1.0); ctx.closePath(); ctx.fill();   // pointe
-    }
-    const rh = Math.max(1.2, s * 0.11);
-    ctx.fillRect(-fw / 2 - pw * 0.4, ft + (fb - ft) * 0.33, fw + pw * 0.8, rh);      // traverse haute
-    ctx.fillRect(-fw / 2 - pw * 0.4, ft + (fb - ft) * 0.72, fw + pw * 0.8, rh);      // traverse basse
+    PN_SIGN.rails.concat(PN_SIGN.boards).forEach(r => ctx.fillRect(r[0][0] * s, r[0][1] * s, (r[1][0] - r[0][0]) * s, (r[1][1] - r[0][1]) * s));
+    PN_SIGN.tips.forEach(t => { poly(t); ctx.fill(); });
     ctx.restore();
   }
 });
