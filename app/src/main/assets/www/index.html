@@ -357,6 +357,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 <script src="s11/index.js" onerror="window.S11=[]"></script>
 <script src="pk.js" onerror="window.PK={}"></script>
 <script src="pk/index.js" onerror="window.PK_INDEX=null"></script>
+<script src="reseau.js" onerror="window.RESEAU=null"></script>
 <script src="equipe.js" onerror="window.PN_EQUIPE=window.PN_EQUIPE||null"></script>
 <script src="equipe-lib.js" onerror="window.PNE=null"></script>
 <script>
@@ -379,7 +380,7 @@ function initMap(){
   $('home').onclick = () => { closeSheet(); map.flyToBounds(FR_BOUNDS, {duration:.8}); };
   // Toucher la voie (ou appui long n'importe où) : fiche du point, avec Street View, Mapillary et Imajnet à cet endroit.
   map.on('click', e => { if(Date.now() - openedAt <= 400) return; const r = railAt(e.latlng, 22); if(r) openPoint(r); else closeSheet(); });
-  map.on('moveend', () => drawPkMarks());
+  map.on('moveend', () => { drawRails(); drawPkMarks(); });
   map.on('contextmenu', e => { openPoint(railAt(e.latlng, 40) || {lat:e.latlng.lat, lng:e.latlng.lng, onRail:false}); });
 }
 
@@ -584,6 +585,7 @@ function railGL(){
   return null;
 }
 function railAt(ll, tol){
+  if(OWN_RAILS) return ownRailAt(ll, tol);
   const gl = railGL(); if(!gl || !gl.getStyle) return null;
   let ids = []; try { ids = gl.getStyle().layers.filter(l => /^pn-rail/.test(l.id)).map(l => l.id); } catch(e){ return null; }
   if(!ids.length) return null;
@@ -1167,6 +1169,7 @@ function useData(d){
   COM = d.com || [''];
   const K = d.pn.k || [], O = d.pn.o || [], C = d.pn.c || [], S = d.pn.s || [];
   PN = n.map((name, i) => { const p = parseName(name); p.kind = 'pn'; p.name = name; p.lat = la[i] / 1e5; p.lon = lo[i] / 1e5; p.key = norm(name + ' ' + p.pk.replace('+', '.')); p.sncf = S[i] === 1 || S[i] === 2; p.snap = S[i] >= 2; return extra(p, K[i], O[i], C[i]); });
+  try { PN = dropClosedPN(PN); } catch(e){ console.warn(e); }
   if(d.z) PN = PN.concat(d.z.map(z => { const p = parseZone(z); return extra(p, p._x[0], p._x[1], p._x[2]); }));
   try { calibrateFromZone(d.z); } catch(e){}
   drawPoints();
@@ -1214,8 +1217,121 @@ function boostLabels(gl, dark){
   }
 }
 const OFM_TILES = 'https://tiles.openfreemap.org/planet';
-// Railways drawn bold on top of the base map (below the place names)
+// Voies dessinées par l'appli à partir des voies SNCF EN SERVICE (reseau.js + carreaux de PK) :
+// les lignes fermées, que le fond OpenStreetMap montre encore, n'apparaissent plus.
+const OWN_RAILS = !!(window.RESEAU && window.RESEAU.z && window.RESEAU.z.length);
+const RS = [];
+if(OWN_RAILS) for(const [line, f] of window.RESEAU.z){
+  const pts = []; let la = 0, lo = 0;
+  for(let i = 0; i < f.length; i += 2){ la += f[i]; lo += f[i + 1]; pts.push([la / 1e5, lo / 1e5]); }
+  RS.push({line, pts, bb:L.latLngBounds(pts)});
+}
+let railRenderer = null, railLayer = null, railMode = '', railDark = false, railKeys = '';
+const RAIL_DETAIL = 13;   // à partir de ce zoom : toutes les voies précises (V1, V2...) des carreaux de PK
+function railWidths(z){
+  const f = (a, b, c, d) => z <= 5 ? a : z <= 9 ? a + (b - a) * (z - 5) / 4 : z <= 13 ? b + (c - b) * (z - 9) / 4 : z <= 18 ? c + (d - c) * (z - 13) / 5 : d;
+  return {glow:f(2.5, 5, 9, 16), casing:f(1.6, 3.2, 6, 11), dash:f(0.4, 1.2, 2.6, 5)};
+}
+function railPolys(list){
+  const w = railWidths(map.getZoom()), z = map.getZoom(), out = [];
+  for(const pts of list){
+    if(z >= 8) out.push(L.polyline(pts, {renderer:railRenderer, interactive:false, color:railDark ? '#ffd166' : '#ffffff', opacity:.9, weight:w.glow, lineJoin:'round', smoothFactor:1}));
+    out.push(L.polyline(pts, {renderer:railRenderer, interactive:false, color:railDark ? '#f2b705' : '#1f2a33', weight:w.casing, lineJoin:'round', smoothFactor:1}));
+    if(z >= 9) out.push(L.polyline(pts, {renderer:railRenderer, interactive:false, color:'#ffffff', weight:w.dash, dashArray:'6 6', lineCap:'butt', smoothFactor:1}));
+  }
+  return out;
+}
+function railDetailSegs(b){
+  const out = [];
+  for(const line in PKD) for(const sg of PKD[line]){
+    const bb = sg.bb; if(!bb || bb[0] > b.getNorth() || bb[2] < b.getSouth() || bb[1] > b.getEast() || bb[3] < b.getWest()) continue;
+    const a = sg.p, pts = []; for(let i = 0; i < a.length; i += 3) pts.push([a[i] / 1e5, a[i + 1] / 1e5]);
+    out.push({line, pts});
+  }
+  return out;
+}
+function drawRails(){
+  if(!OWN_RAILS || !map) return;
+  if(!railRenderer){
+    if(!map.getPane('rails')){ const pane = map.createPane('rails'); pane.style.zIndex = 350; pane.style.pointerEvents = 'none'; }
+    railRenderer = L.canvas({pane:'rails', padding:.3});
+  }
+  const z = map.getZoom(), b = map.getBounds().pad(0.3);
+  let segs;
+  if(z >= RAIL_DETAIL && PK_TILES){
+    const miss = pkCellsBounds(b).filter(k => !PKCELLS[k]);
+    if(miss.length) pkLoad(miss, () => drawRails());
+    segs = railDetailSegs(b);
+    if(!segs.length) segs = RS.filter(r => r.bb.intersects(b));   // carreaux pas encore là : vue d'ensemble en attendant
+  } else segs = RS.filter(r => r.bb.intersects(b));
+  const key = (z >= RAIL_DETAIL ? 'd' : 'o') + Math.round(z * 4) + '|' + railDark + '|' + segs.length + '|' + (segs[0] ? segs[0].pts[0] : '');
+  if(key === railKeys && railLayer) return;
+  railKeys = key;
+  const nl = L.layerGroup(railPolys(segs.map(r => r.pts))).addTo(map);
+  if(railLayer) map.removeLayer(railLayer);
+  railLayer = nl;
+}
+/* PN d'une ligne du réseau SNCF situés à plus de 300 m de toute voie EN SERVICE de cette ligne : ligne fermée, on les cache.
+   (Une ligne absente du réseau SNCF, ex. réseau privé ou touristique, est gardée telle quelle.) */
+function dropClosedPN(list){
+  if(!OWN_RAILS) return list;
+  const G = {}, lines = new Set(), cell = (la, lo) => Math.floor(la * 50) + '_' + Math.floor(lo * 50);   // carreaux ~2 km
+  for(const r of RS){
+    lines.add(r.line);
+    const P = r.pts;
+    for(let k = 1; k < P.length; k++){
+      const a = P[k - 1], b = P[k], n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 50));
+      const seen = new Set();
+      for(let j = 0; j <= n; j++){ const c = cell(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n); if(seen.has(c)) continue; seen.add(c); (G[c] = G[c] || []).push([r.line, a, b]); }
+    }
+  }
+  const near = (p, line) => {
+    const kx = mPerLon(p.lat), ky = 110540, y0 = Math.floor(p.lat * 50), x0 = Math.floor(p.lon * 50);
+    for(let dy = -1; dy <= 1; dy++) for(let dx = -1; dx <= 1; dx++) for(const [l, a, b] of (G[(y0 + dy) + '_' + (x0 + dx)] || [])){
+      if(l !== line) continue;
+      const ax = (a[1] - p.lon) * kx, ay = (a[0] - p.lat) * ky, bx = (b[1] - p.lon) * kx, by = (b[0] - p.lat) * ky, ux = bx - ax, uy = by - ay, L2 = ux * ux + uy * uy;
+      const t = L2 ? Math.max(0, Math.min(1, -(ax * ux + ay * uy) / L2)) : 0;
+      if(Math.hypot(ax + t * ux, ay + t * uy) <= 300) return true;
+    }
+    return false;
+  };
+  let gone = 0;
+  const out = list.filter(p => {
+    const line = (p.ligne || '').padStart(6, '0');
+    if(!/^\d{6}$/.test(line) || !lines.has(line)) return true;
+    if(near(p, line)) return true;
+    gone++; return false;
+  });
+  console.log('PN de lignes fermées cachés :', gone);
+  window.PN_CLOSED = gone;
+  return out;
+}
+/* Point le plus proche sur les voies en service dessinées (rayon tol en pixels). */
+function ownRailAt(ll, tol){
+  const c = map.latLngToLayerPoint(ll), z = map.getZoom();
+  const b = L.latLngBounds(map.layerPointToLatLng([c.x - tol, c.y - tol]), map.layerPointToLatLng([c.x + tol, c.y + tol]));
+  const segs = z >= RAIL_DETAIL && PK_TILES ? railDetailSegs(b) : [];
+  const list = segs.length ? segs : RS.filter(r => r.bb.intersects(b));
+  let best = null;
+  for(const r of list){
+    const P = r.pts;
+    for(let k = 1; k < P.length; k++){
+      const p0 = P[k - 1], p1 = P[k];
+      if(Math.max(p0[0], p1[0]) < b.getSouth() || Math.min(p0[0], p1[0]) > b.getNorth() || Math.max(p0[1], p1[1]) < b.getWest() || Math.min(p0[1], p1[1]) > b.getEast()) continue;
+      const a = map.latLngToLayerPoint(p0), q = map.latLngToLayerPoint(p1), dx = q.x - a.x, dy = q.y - a.y, L2 = dx * dx + dy * dy;
+      const t = L2 ? Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / L2)) : 0;
+      const x = a.x + t * dx, y = a.y + t * dy, d = Math.hypot(x - c.x, y - c.y);
+      if(d <= tol && (!best || d < best.d)) best = {d, x, y, line:r.line};
+    }
+  }
+  if(!best) return null;
+  const q = map.layerPointToLatLng([best.x, best.y]);
+  return {lat:q.lat, lng:q.lng, onRail:true, name:''};
+}
+// Railways drawn bold on top of the base map (below the place names) — ancien tracé OpenStreetMap,
+// gardé seulement si reseau.js manque.
 function addRails(gl, dark){
+  if(OWN_RAILS) return;
   const st = gl.getStyle();
   let src = Object.keys(st.sources).find(k => st.sources[k].type === 'vector');
   if(!src){ gl.addSource('omt', {type:'vector', url:OFM_TILES}); src = 'omt'; }
@@ -1239,11 +1355,13 @@ function setBase(i){
     baseLayer.addTo(map);
     const gl = baseLayer.getMaplibreMap();
     const done = () => { boostLabels(gl, b.gl === 'dark'); addRails(gl, b.gl === 'dark'); };
+    railDark = b.gl === 'dark'; railKeys = ''; drawRails();
     if(gl.isStyleLoaded()) done(); else gl.once('styledata', () => setTimeout(done, 0));
   } else {
     const list = b.raster || ['World_Street_Map'];
     baseLayer = L.layerGroup(list.map(svc => L.tileLayer(ESRI + svc + '/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom:19, maxZoom:19, detectRetina:false}))).addTo(map);
-    if(L.maplibreGL){
+    railDark = true; railKeys = ''; drawRails();
+    if(L.maplibreGL && !OWN_RAILS){
       if(!map.getPane('rails')){ const pane = map.createPane('rails'); pane.style.zIndex = 350; pane.style.pointerEvents = 'none'; }
       railOverlay = L.maplibreGL({pane:'rails', interactive:false, attributionControl:false, transformRequest:glReq,
         style:{version:8, sources:{omt:{type:'vector', url:OFM_TILES}}, layers:[]}}).addTo(map);

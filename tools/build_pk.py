@@ -606,6 +606,14 @@ with open(dst, "w", encoding="utf-8") as f:
 
 # Carreaux de 0,5° pour toute la France : l'appli ne charge que ceux de la zone affichée.
 if TILES:
+    try:
+        import os as _o, sys as _s
+        _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__)))
+        from reseau import write_reseau
+        write_reseau(out, _o.path.join(_o.path.dirname(TILES.rstrip("/")), "reseau.js"), 15.0)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+if TILES:
     import os
     os.makedirs(TILES, exist_ok=True)
     cells, index = {}, {}

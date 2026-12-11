@@ -35,7 +35,7 @@ jobs:
           if [ $ok = 0 ]; then
             gh release download -R "$GITHUB_REPOSITORY" -p osm.tsv -O osm.tsv --clobber 2>/dev/null && echo "OSM: copie de la release précédente ($(wc -l < osm.tsv))" || { echo "OSM indisponible"; : > osm.tsv; }
           fi
-          curl -fsSL --retry 3 --max-time 300 -o statut.csv "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/lignes-par-statut/exports/csv?delimiter=%3B" && echo "Statuts: $(wc -l < statut.csv) lignes" || : > statut.csv
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 20 --max-time 300 -o statut.csv "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/lignes-par-statut/exports/csv?delimiter=%3B" && [ $(wc -l < statut.csv) -gt 500 ] && echo "Statuts: $(wc -l < statut.csv) lignes" || { gh release download -R "$GITHUB_REPOSITORY" -p statut.csv -O statut.csv --clobber 2>/dev/null && echo "Statuts: copie de la release précédente" || { echo "Statuts indisponibles"; : > statut.csv; }; }
           python3 tools/kml2js.py data/pn.kml data/zone.tsv app/src/main/assets/www/pn.js data/corrections.tsv sncf.csv osm.tsv statut.csv
 
       - name: Track PK data (SNCF Réseau voies)
@@ -58,8 +58,14 @@ jobs:
           if [ ! -s app/src/main/assets/www/pk.js ]; then
             gh release download -R "$GITHUB_REPOSITORY" -p pk.js -D app/src/main/assets/www --clobber 2>/dev/null && echo "PK: copie de la release précédente" || echo "PK indisponible"
           fi
+          if [ ! -s app/src/main/assets/www/reseau.js ]; then
+            gh release download -R "$GITHUB_REPOSITORY" -p reseau.js -D app/src/main/assets/www --clobber 2>/dev/null && echo "Réseau: copie de la release précédente" || echo "Réseau indisponible"
+          fi
           if [ ! -f app/src/main/assets/www/pk/index.js ]; then
             gh release download -R "$GITHUB_REPOSITORY" -p pk-tiles.zip -O pk-tiles.zip --clobber 2>/dev/null && (cd app/src/main/assets/www && unzip -qo ../../../../../pk-tiles.zip) && echo "PK France: copie de la release précédente" || echo "PK France indisponible"
+          fi
+          if [ ! -s app/src/main/assets/www/reseau.js ] && [ -f app/src/main/assets/www/pk/index.js ]; then
+            python3 tools/reseau.py app/src/main/assets/www/pk app/src/main/assets/www/reseau.js 15 || true
           fi
           ls -la app/src/main/assets/www/pk.js 2>/dev/null || true
 
@@ -128,6 +134,8 @@ jobs:
             osm.tsv
             app/src/main/assets/www/pk.js
             pk-tiles.zip
+            app/src/main/assets/www/reseau.js
+            statut.csv
             shots/*.png
 
   ios:
