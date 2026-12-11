@@ -365,8 +365,8 @@ def closed_filter(kept, path):
         print("Statuts des lignes : colonnes inattendues", list(rows[0])[:8] if rows else [])
         return kept
     def pkm(v):
-        m = re.match(r"\s*(-?\d+)\+(\d+)", v or "")
-        return int(m.group(1)) * 1000 + int(m.group(2)) if m else None
+        m = re.match(r"\s*(\d+)([+-])(\d+)", v or "")   # « 000-047 » = 47 m avant le zéro
+        return int(m.group(1)) * 1000 + (int(m.group(3)) if m.group(2) == "+" else -int(m.group(3))) if m else None
     listed, ok = set(), {}
     for r in rows:
         line = (r["code_ligne"] or "").strip().zfill(6)
@@ -374,7 +374,9 @@ def closed_filter(kept, path):
         st = (r["statut"] or "").strip()
         if re.search(r"exploit", st, re.I) and not re.search(r"non ?exploit", st, re.I):
             d, e = pkm(r["pkd"]), pkm(r["pkf"])
-            if d is not None and e is not None:
+            if d is None or e is None:          # PK illisible (ex. « D+841 ») : on garde toute la ligne
+                d, e = -10 ** 9, 10 ** 9
+            if True:
                 ok.setdefault(line, []).append((min(d, e) - 300, max(d, e) + 300))
     out, gone = [], {}
     for o in kept:

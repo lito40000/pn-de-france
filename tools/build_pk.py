@@ -71,9 +71,11 @@ def pk_m(v):
     if isinstance(v, (int, float)):
         return float(v) * 1000 if abs(v) < 5000 else float(v)
     s = str(v).strip().replace(",", ".")
-    m = re.fullmatch(r"(-?)(\d+)\+(\d{1,3})", s)
+    # SNCF : « 000-047 » = 47 m AVANT le point zéro de la ligne (sinon toute la ligne était perdue, ex. 830000)
+    m = re.fullmatch(r"(-?)(\d+)([+-])(\d{1,3})", s)
     if m:
-        val = int(m.group(2)) * 1000 + int(m.group(3).ljust(3, "0")[:3])
+        hm = int(m.group(4).ljust(3, "0")[:3])
+        val = int(m.group(2)) * 1000 + (hm if m.group(3) == "+" else -hm)
         return -val if m.group(1) else val
     try:
         return float(s) * 1000
@@ -183,7 +185,9 @@ if STATUT:
                 continue
             d, e = pk_m(r.get(kd)), pk_m(r.get(kf))
             line = (r.get(kl) or "").strip().zfill(6)
-            if d is not None and e is not None:
+            if d is None or e is None:          # PK illisible (ex. « D+841 ») : on garde toute la ligne
+                d, e = -10 ** 9, 10 ** 9
+            if True:
                 in_service.setdefault(line, []).append((min(d, e) - 300, max(d, e) + 300))
         print("PK : statuts trouvés =", vals)
         print("PK : colonnes statut =", kl, ks, kd, kf)

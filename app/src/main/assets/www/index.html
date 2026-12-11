@@ -358,6 +358,7 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 <script src="pk.js" onerror="window.PK={}"></script>
 <script src="pk/index.js" onerror="window.PK_INDEX=null"></script>
 <script src="reseau.js" onerror="window.RESEAU=null"></script>
+<script src="lignes.js" onerror="window.LIGNES_OK=null"></script>
 <script src="equipe.js" onerror="window.PN_EQUIPE=window.PN_EQUIPE||null"></script>
 <script src="equipe-lib.js" onerror="window.PNE=null"></script>
 <script>
@@ -1274,6 +1275,20 @@ function drawRails(){
 /* PN d'une ligne du réseau SNCF situés à plus de 300 m de toute voie EN SERVICE de cette ligne : ligne fermée, on les cache.
    (Une ligne absente du réseau SNCF, ex. réseau privé ou touristique, est gardée telle quelle.) */
 function dropClosedPN(list){
+  // 1) liste officielle SNCF : PK du PN hors de toute portion « Exploitée » de sa ligne -> ligne fermée
+  const OK = window.LIGNES_OK;
+  if(OK){
+    let n1 = 0;
+    list = list.filter(p => {
+      const line = (p.ligne || '').padStart(6, '0'), m = /(\d+)\+(\d+)/.exec(p.pk || '');
+      if(!m || !OK[line]) return true;
+      const pk = +m[1] * 1000 + +m[2];
+      if(OK[line].some(([a, b]) => pk >= a - 300 && pk <= b + 300)) return true;
+      n1++; return false;
+    });
+    window.PN_CLOSED_SNCF = n1;
+  }
+  // 2) PN loin de toute voie en service de sa ligne
   if(!OWN_RAILS) return list;
   const G = {}, lines = new Set(), cell = (la, lo) => Math.floor(la * 50) + '_' + Math.floor(lo * 50);   // carreaux ~2 km
   for(const r of RS){
