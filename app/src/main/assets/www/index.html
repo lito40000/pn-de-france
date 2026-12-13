@@ -448,6 +448,7 @@ $('openMenu').addEventListener('click', () => {
   const vf = /vérif\. (.+)$/.exec(t);
   $('verInfo').textContent = (m ? 'Version 1.' + m[1] + (pg ? ' · pages ' + pg[1].trim().replace(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d).*/, '$3/$2 $4') : '') : 'Version : appli web')
     + (vf ? ' · vérif. ' + vf[1] : '') + (window.PN_SRC ? ' · PN ' + window.PN_SRC : '');
+  pnDiag().then(d => { $('verInfo').textContent += ' · ' + d; });
 });
 $('vIJT').addEventListener('click', openImajInApp);
 // Dès qu'une fiche s'ouvre : Imajnet est ouvert et connecté en arrière-plan (une fois), pour être prêt au moment du clic.
@@ -1444,6 +1445,17 @@ function loadData(){
     if(!window.PN_SRC) window.PN_SRC = 'appli';
     useData(use); setTimeout(pnSync, 6000);
   });
+}
+/* Diagnostic de la liste des PN (empreintes courtes : téléphone / publiée), affiché en bas de Sections. */
+async function pnDiag(){
+  let loc = '?', api = '?', raw = '?';
+  try { loc = (await localPnSha()).slice(0, 6) || 'x'; } catch(e){}
+  try { const r = await fetch(PNJ_API + 'manifest.json?ref=main&t=' + Date.now(), {headers:{Accept:'application/vnd.github.raw'}, cache:'no-store'});
+        api = r.ok ? (((await r.json()).files || {})['pn.js'] || '').slice(0, 6) : 'e' + r.status; } catch(e){ api = 'err'; }
+  try { const r = await fetch('https://raw.githubusercontent.com/lito40000/pn-de-france-web/main/www/manifest.json?t=' + Date.now(), {cache:'no-store'});
+        raw = r.ok ? (((await r.json()).files || {})['pn.js'] || '').slice(0, 6) : 'e' + r.status; } catch(e){ raw = 'err'; }
+  let ov = ''; try { ov = (localStorage.getItem('pnjs.sha') || '').slice(0, 6); } catch(e){}
+  return 'diag ' + loc + '/' + api + '/' + raw + (ov ? '/' + ov : '');
 }
 async function pnSync(){
   try {
