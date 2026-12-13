@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Départs des gares du secteur (API SNCF) -> canal de l'appli
-        env:
-          SNCF_TOKEN: ${{ secrets.SNCF_TOKEN }}
-        run: python3 tools/trains.py data/zone.tsv
+      - name: Départs des gares du secteur (données ouvertes SNCF) -> canal de l'appli
+        run: |
+          pip install -q gtfs-realtime-bindings
+          python3 tools/trains_gtfs.py data/zone.tsv

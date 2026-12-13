@@ -1,4 +1,4 @@
-// Prochains trains voyageurs dans les gares du secteur (API SNCF, relevé toutes les 10 min par le serveur de fabrication).
+// Prochains trains voyageurs dans les gares du secteur (données ouvertes SNCF, relevé toutes les 10 min par le serveur de fabrication).
 // - fiche d'une gare : prochains départs, retards, suppressions ;
 // - pastille sur la carte quand des trains sont supprimés ou très en retard dans le secteur.
 // Horaires indicatifs : ne remplacent jamais les procédures de sécurité.
@@ -75,7 +75,7 @@
     let m = document.getElementById('trM');
     if(!m){ m = document.createElement('div'); m.id = 'trM'; m.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center'; document.body.appendChild(m); m.onclick = e => { if(e.target === m) m.remove(); }; }
     m.innerHTML = '<div style="background:#141f29;color:#eef3f7;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:85vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));font:15px system-ui"><h3 style="margin:0 0 6px">🚆 Trains perturbés dans le secteur</h3><div id="trainsBox">' +
-      items.map(([g, d]) => '<div class="muted" style="margin-top:10px">' + esc(g.n) + '</div>' + row(d)).join('') + '</div><p style="color:#8fa3b3;font-size:12px">Relevé ' + age() + ' · API SNCF</p>' +
+      items.map(([g, d]) => '<div class="muted" style="margin-top:10px">' + esc(g.n) + '</div>' + row(d)).join('') + '</div><p style="color:#8fa3b3;font-size:12px">Relevé ' + age() + ' · données ouvertes SNCF</p>' +
       '<button style="width:100%;padding:13px;border-radius:14px;border:0;background:#2a3b49;color:#eef3f7;font:700 15px system-ui" onclick="document.getElementById(\'trM\').remove()">Fermer</button></div>';
   };
   async function load(){
