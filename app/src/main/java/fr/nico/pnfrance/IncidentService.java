@@ -262,7 +262,8 @@ public class IncidentService extends Service {
         if (!inc.optString("line").isEmpty()) where += "Ligne " + inc.optString("line");
         if (!inc.optString("pk").isEmpty()) where += (where.isEmpty() ? "" : " · ") + "PK " + inc.optString("pk");
         if (!inc.optString("place").isEmpty()) where += (where.isEmpty() ? "" : " · ") + inc.optString("place");
-        String title = (closed ? "✅ Levé : " : "⚠️ Incident ") + typeName(inc.optString("t")) + (where.isEmpty() ? "" : " — " + where);
+        String title = !inc.optString("title").isEmpty() ? inc.optString("title")     // ex. vigilance météo
+                : (closed ? "✅ Levé : " : "⚠️ Incident ") + typeName(inc.optString("t")) + (where.isEmpty() ? "" : " — " + where);
         String text = inc.optString("c");
         String by = inc.optString("by");
         String body = (text.isEmpty() ? (closed ? "Incident terminé" : "Touchez pour voir l'endroit sur la carte") : text) + (by.isEmpty() ? "" : "\n— " + by);

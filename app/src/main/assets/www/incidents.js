@@ -238,7 +238,7 @@ void main(){
     for(const id in INC) if(now - (INC[id].u || INC[id].at || 0) > 7 * 86400e3) delete INC[id];
     ls.set('inc.list', JSON.stringify(INC));
   }
-  const active = () => Object.values(INC).filter(o => o.st !== 'closed' && Date.now() - o.at < SHOW_MS).sort((a, b) => b.at - a.at);
+  const active = () => Object.values(INC).filter(o => o.t !== 'meteo' && o.st !== 'closed' && Date.now() - o.at < SHOW_MS).sort((a, b) => b.at - a.at);
 
   let first = true;
   async function poll(){
@@ -254,7 +254,7 @@ void main(){
         const o = await open_(m.message);
         if(o){
           if(!o.at) o.at = m.time * 1000;
-          const isNew = !INC[o.id] && o.st !== 'closed' && o.dev !== dev() && Date.now() - o.at < 10 * 60e3 && !first;
+          const isNew = !INC[o.id] && o.t !== 'meteo' && o.st !== 'closed' && o.dev !== dev() && Date.now() - o.at < 10 * 60e3 && !first;
           if(merge(o)){ changed = true; if(isNew) fresh = o; }
         }
       }
@@ -391,6 +391,7 @@ void main(){
   }
 
   function focus(id){
+    if(String(id).indexOf('meteo-') === 0){ if(window.PNV){ PNV.load().then(() => PNV.open()); } return; }   // alerte vigilance météo
     poll().then(() => {
       const o = INC[id];
       if(o && o.st !== 'closed') beacon('⚠ INCIDENT', (TY[o.t] || {name:'Incident'}).name + ' — ' + where(o), 2600);

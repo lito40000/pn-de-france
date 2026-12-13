@@ -33,7 +33,7 @@ def main():
         args = args[1:]
         mp = os.path.join(dest, "manifest.json")
         have = set(json.load(open(mp))["files"]) if os.path.exists(mp) else set()
-        gen = ["pn.js", "pk.js", "reseau.js", "lignes.js", "incidents.js", "imajnet-login.js", "equipe-lib.js", "annuaire.html", "index.html"]
+        gen = ["pn.js", "pk.js", "reseau.js", "lignes.js", "incidents.js", "meteo.js", "apkupdate.js", "imajnet-login.js", "equipe-lib.js", "annuaire.html", "index.html"]
         pk = ["pk/" + f for f in sorted(os.listdir(os.path.join(SRC, "pk")))] if os.path.isdir(os.path.join(SRC, "pk")) else []
         args += sorted(f for f in have | set(gen) | set(pk) if os.path.isfile(os.path.join(SRC, f)) and f != "equipe.js")
     removed = []
