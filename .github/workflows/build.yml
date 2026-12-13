@@ -157,6 +157,9 @@ jobs:
           WEB_TOKEN: ${{ secrets.WEB_TOKEN }}
         run: |
           if [ -z "$WEB_TOKEN" ]; then echo "WEB_TOKEN absent : mise à jour à distance non publiée"; exit 0; fi
+          # une compilation plus ancienne ne doit jamais écraser une mise à jour plus récente
+          last=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$last" != "$GITHUB_SHA" ]; then echo "Version plus récente déjà en route : publication ignorée"; exit 0; fi
           git clone -q --depth 1 "https://x-access-token:${WEB_TOKEN}@github.com/lito40000/pn-de-france-web.git" ../web
           python3 tools/publish_web.py ../web --all | tail -3
           cd ../web
