@@ -129,6 +129,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_UNKNOWN) {
+            if (pendingApk != null && Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls()) openInstaller(pendingApk);
+            return;
+        }
         if (req != REQ_FILE || fileCb == null) return;
         Uri[] out = null;
         if (res == RESULT_OK) {
@@ -205,6 +209,73 @@ public class MainActivity extends Activity {
         if (id != null && web != null) js("window.PNI?PNI.focus(" + org.json.JSONObject.quote(id) + "):0");
     }
 
+    /** Mise à jour de l'appli elle-même : téléchargée dans l'appli puis installée en un geste. */
+    public class ApkBridge {
+        @JavascriptInterface
+        public int version() { return WebUpdater.apkVersion(MainActivity.this); }
+
+        @JavascriptInterface
+        public void install(String url) {
+            new Thread(() -> {
+                try {
+                    java.io.File f = new java.io.File(PhotoProvider.dir(MainActivity.this, "apk"), "PN-de-France.apk");
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(60000);
+                    c.setRequestProperty("User-Agent", "PN-de-France-Android");
+                    int code = c.getResponseCode();
+                    for (int hop = 0; hop < 5 && (code == 301 || code == 302 || code == 303 || code == 307 || code == 308); hop++) {
+                        String loc = c.getHeaderField("Location");
+                        c.disconnect();
+                        c = (java.net.HttpURLConnection) new java.net.URL(new java.net.URL(c.getURL(), loc).toString()).openConnection();
+                        c.setConnectTimeout(20000);
+                        c.setReadTimeout(60000);
+                        code = c.getResponseCode();
+                    }
+                    if (code != 200) throw new Exception("erreur " + code);
+                    long total = c.getContentLengthLong(), got = 0;
+                    java.io.InputStream in = c.getInputStream();
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                    byte[] buf = new byte[65536];
+                    int n, last = -1;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        got += n;
+                        int pc = total > 0 ? (int) (got * 100 / total) : -1;
+                        if (pc != last) { last = pc; js("window.onApkProgress&&onApkProgress(" + pc + ")"); }
+                    }
+                    out.close();
+                    in.close();
+                    c.disconnect();
+                    js("window.onApkProgress&&onApkProgress(100)");
+                    runOnUiThread(() -> openInstaller(f));
+                } catch (Exception e) {
+                    js("window.onApkError&&onApkError(" + org.json.JSONObject.quote(String.valueOf(e.getMessage())) + ")");
+                }
+            }).start();
+        }
+    }
+
+    private java.io.File pendingApk;
+    private static final int REQ_UNKNOWN = 5;
+
+    private void openInstaller(java.io.File f) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            pendingApk = f;
+            js("window.onApkError&&onApkError('Autorise « Installer des applis inconnues » pour PN de France, puis reviens')");
+            try {
+                startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), REQ_UNKNOWN);
+            } catch (Exception ignored) {}
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(PhotoProvider.uriFor(f), "application/vnd.android.package-archive");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); }
+        catch (Exception e) { js("window.onApkError&&onApkError('Installation impossible')"); }
+    }
+
     public class UpdBridge {
         @JavascriptInterface
         public void reload() { runOnUiThread(() -> loadPage(currentPage)); }
@@ -240,6 +311,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new UpdBridge(), "PNUpd");
         web.addJavascriptInterface(new ImajBridge(), "PNImaj");
         web.addJavascriptInterface(new IncBridge(), "PNInc");
+        web.addJavascriptInterface(new ApkBridge(), "PNApk");
         pendingIncident = getIntent() == null ? null : getIntent().getStringExtra("incident");
         try { IncidentService.start(getApplicationContext()); } catch (Throwable ignored) {}
         showLastCrash();
