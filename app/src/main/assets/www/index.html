@@ -445,10 +445,10 @@ $('openMenu').addEventListener('click', () => {
   let t = '';
   try { if(window.PNUpd && PNUpd.info) t = PNUpd.info(); } catch(e){}
   const m = /APK (\d+)/.exec(t), pg = /pages ([^·]+)/.exec(t);
-  const vf = /vérif\. (.+)$/.exec(t);
-  $('verInfo').textContent = (m ? 'Version 1.' + m[1] + (pg ? ' · pages ' + pg[1].trim().replace(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d).*/, '$3/$2 $4') : '') : 'Version : appli web')
-    + (vf ? ' · vérif. ' + vf[1] : '') + (window.PN_SRC ? ' · PN ' + window.PN_SRC : '');
-  pnDiag().then(d => { $('verInfo').textContent += ' · ' + d; });
+  // en bas de Sections : seulement la date de la dernière mise à jour (heure française)
+  let when = '';
+  if(pg){ const d = new Date(pg[1].trim().replace(/(T\d\d:\d\d(:\d\d)?)$/, '$1Z')); if(!isNaN(d)) when = d.toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}).replace(' ', ' à '); }
+  $('verInfo').textContent = when ? 'Mise à jour du ' + when : (m ? 'Version 1.' + m[1] : '');
 });
 $('vIJT').addEventListener('click', openImajInApp);
 // Dès qu'une fiche s'ouvre : Imajnet est ouvert et connecté en arrière-plan (une fois), pour être prêt au moment du clic.
