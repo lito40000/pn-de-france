@@ -10,7 +10,7 @@
 
   const st = document.createElement('style');
   st.textContent = `
-#vigChip{pointer-events:auto;display:none;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:10px;border:0;font:700 13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;white-space:nowrap}
+#vigChip{pointer-events:auto;display:none;align-items:center;gap:4px;flex:none;height:34px;padding:0 12px;border-radius:17px;border:0;font:700 13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;white-space:nowrap}
 #vigChip.on{display:flex}
 #vigM{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
 #vigM.open{display:flex}
@@ -25,7 +25,7 @@
 #vigM button{width:100%;margin-top:12px;padding:13px;border-radius:14px;border:0;background:#2a3b49;color:#eef3f7;font:700 15px system-ui}`;
   document.head.appendChild(st);
   const chip = document.createElement('button'); chip.id = 'vigChip';
-  const alertRow = () => { let r = document.getElementById('alertRow'); if(!r){ r = document.createElement('div'); r.id = 'alertRow'; r.style.cssText = 'position:absolute;z-index:1050;left:12px;right:70px;top:calc(118px + env(safe-area-inset-top,0px));display:flex;gap:6px;flex-wrap:wrap;pointer-events:none'; document.body.appendChild(r); } return r; };
+  const alertRow = () => { const ch = document.getElementById('chips'); if(ch) return ch; let r = document.getElementById('alertRow'); if(!r){ r = document.createElement('div'); r.id = 'alertRow'; r.style.cssText = 'position:absolute;z-index:1050;left:12px;right:70px;top:calc(118px + env(safe-area-inset-top,0px));display:flex;gap:6px;flex-wrap:wrap;pointer-events:none'; document.body.appendChild(r); } return r; };
   alertRow().appendChild(chip);
   const M = document.createElement('div'); M.id = 'vigM'; M.innerHTML = '<div class="box" id="vigBox"></div>'; document.body.appendChild(M);
   M.onclick = e => { if(e.target === M) M.classList.remove('open'); };

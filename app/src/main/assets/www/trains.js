@@ -23,11 +23,11 @@
 #trainsBox .bd{padding:3px 8px;border-radius:8px;font:700 12px system-ui;white-space:nowrap}
 #trainsBox .ok{background:#1f7a3f;color:#fff}#trainsBox .late{background:#ff8c1a;color:#1a0d00}#trainsBox .ko{background:#e5261f;color:#fff}
 #trainsBox .muted{color:#8fa3b3;font-size:12px;margin:6px 0}
-#trChip{pointer-events:auto;display:none;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:10px;border:0;background:#e5261f;color:#fff;font:700 13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#trChip{pointer-events:auto;display:none;align-items:center;gap:4px;flex:none;height:34px;padding:0 12px;border-radius:17px;border:0;background:#e5261f;color:#fff;font:700 13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #trChip.on{display:flex}`;
   document.head.appendChild(st);
-  const alertRow = () => { let r = document.getElementById('alertRow'); if(!r){ r = document.createElement('div'); r.id = 'alertRow'; r.style.cssText = 'position:absolute;z-index:1050;left:12px;right:70px;top:calc(118px + env(safe-area-inset-top,0px));display:flex;gap:6px;flex-wrap:wrap;pointer-events:none'; document.body.appendChild(r); } return r; };
-  const chip = document.createElement('button'); chip.id = 'trChip'; alertRow().appendChild(chip);
+  const alertRow = () => { const ch = document.getElementById('chips'); if(ch) return ch; let r = document.getElementById('alertRow'); if(!r){ r = document.createElement('div'); r.id = 'alertRow'; r.style.cssText = 'position:absolute;z-index:1050;left:12px;right:70px;top:calc(118px + env(safe-area-inset-top,0px));display:flex;gap:6px;flex-wrap:wrap;pointer-events:none'; document.body.appendChild(r); } return r; };
+  const chip = document.createElement('button'); chip.id = 'trChip'; { const r = alertRow(), lb = document.getElementById('lineBtn'); if(lb && lb.parentNode === r) lb.after(chip); else r.appendChild(chip); }
 
   const fresh = () => T && T.updated && Date.now() / 1000 - T.updated < 45 * 60;
   const upcoming = g => (g.deps || []).filter(d => !d.t || d.t > Date.now() / 1000 - 120);
@@ -66,7 +66,7 @@
     if(!fresh()){ chip.classList.remove('on'); return; }
     let ko = 0, late = 0;
     for(const g of T.gares || []) for(const d of upcoming(g)){ if(d.x === 'supprimé') ko++; else if(d.d >= 15) late++; }
-    chip.textContent = '🚆 Trains' + (ko ? ' · ' + ko + ' supp.' : '') + (late ? ' · ' + late + ' retard' + (late > 1 ? 's' : '') : '');
+    chip.textContent = '🚆 ' + (ko || late ? (ko ? ko + ' supp.' : '') + (ko && late ? ' · ' : '') + (late ? late + ' ret.' : '') : 'Trains');
     chip.style.background = ko ? '#e5261f' : late ? '#d9480f' : '#b3261e'; chip.style.color = '#fff';
     chip.classList.add('on');
   }
