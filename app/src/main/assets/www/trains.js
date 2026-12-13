@@ -23,10 +23,11 @@
 #trainsBox .bd{padding:3px 8px;border-radius:8px;font:700 12px system-ui;white-space:nowrap}
 #trainsBox .ok{background:#1f7a3f;color:#fff}#trainsBox .late{background:#ff8c1a;color:#1a0d00}#trainsBox .ko{background:#e5261f;color:#fff}
 #trainsBox .muted{color:#8fa3b3;font-size:12px;margin:6px 0}
-#trChip{position:absolute;z-index:1050;left:12px;top:calc(170px + env(safe-area-inset-top,0px));display:none;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:14px;border:0;background:#e5261f;color:#fff;font:700 15px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#trChip{pointer-events:auto;display:none;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:10px;border:0;background:#e5261f;color:#fff;font:700 13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #trChip.on{display:flex}`;
   document.head.appendChild(st);
-  const chip = document.createElement('button'); chip.id = 'trChip'; document.body.appendChild(chip);
+  const alertRow = () => { let r = document.getElementById('alertRow'); if(!r){ r = document.createElement('div'); r.id = 'alertRow'; r.style.cssText = 'position:absolute;z-index:1050;left:12px;right:70px;top:calc(118px + env(safe-area-inset-top,0px));display:flex;gap:6px;flex-wrap:wrap;pointer-events:none'; document.body.appendChild(r); } return r; };
+  const chip = document.createElement('button'); chip.id = 'trChip'; alertRow().appendChild(chip);
 
   const fresh = () => T && T.updated && Date.now() / 1000 - T.updated < 45 * 60;
   const upcoming = g => (g.deps || []).filter(d => !d.t || d.t > Date.now() / 1000 - 120);
@@ -65,7 +66,7 @@
     let ko = 0, late = 0;
     for(const g of T.gares || []) for(const d of upcoming(g)){ if(d.x === 'supprimé') ko++; else if(d.d >= 15) late++; }
     if(!ko && !late){ chip.classList.remove('on'); return; }
-    chip.textContent = '🚆 ' + (ko ? ko + ' supprimé' + (ko > 1 ? 's' : '') : '') + (ko && late ? ' · ' : '') + (late ? late + ' en retard' : '');
+    chip.textContent = '🚆 ' + (ko ? ko + ' supp.' : '') + (ko && late ? ' · ' : '') + (late ? late + ' retard' + (late > 1 ? 's' : '') : '');
     chip.style.background = ko ? '#e5261f' : '#ff8c1a'; chip.style.color = ko ? '#fff' : '#1a0d00';
     chip.classList.add('on');
   }
@@ -93,7 +94,7 @@
   }
   // Gares bien visibles sur la carte : pastille 🚆 avec le nom et le prochain départ ; touche = fiche avec les horaires.
   const gst = document.createElement('style');
-  gst.textContent = '.garemk{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transform:translate(-50%,-50%);background:#0b5cad;color:#fff;border:2px solid #fff;border-radius:12px;padding:4px 9px;font:700 13px system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.45)}.garemk i{font-style:normal;background:#fff;color:#0b5cad;border-radius:7px;padding:0 5px;font-size:12px}.garemk i.late{background:#ff8c1a;color:#1a0d00}.garemk i.ko{background:#e5261f;color:#fff}';
+  gst.textContent = '.garemk{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transform:translate(-6px,-50%);color:#0b3f78;font:700 11px system-ui,sans-serif;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.garemk b{flex:none;width:11px;height:11px;border-radius:3px;background:#0b5cad;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}.garemk span{display:none}.garemk i{display:none;font-style:normal;background:#0b5cad;color:#fff;border-radius:5px;padding:0 4px;font-size:10px;text-shadow:none}.gz .garemk span,.gz .garemk i{display:inline}.garemk i.late{background:#ff8c1a;color:#1a0d00}.garemk i.ko{background:#e5261f;color:#fff}';
   document.head.appendChild(gst);
   let gLayer = null;
   function drawGares(){
@@ -105,7 +106,7 @@
       const name = p.title.replace(/^GARE\s+(DE\s+|D'|DU\s+|DES\s+)?/i, '').toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase());
       const g = fresh() ? findGare(p) : null, nx = g ? upcoming(g)[0] : null;
       const tag = nx ? '<i class="' + (nx.x === 'supprimé' ? 'ko' : nx.d >= 5 ? 'late' : '') + '">' + esc(nx.h) + '</i>' : '';
-      L.marker([p.lat, p.lon], {zIndexOffset:4000, icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="garemk">🚆 ' + esc(name) + tag + '</div>'})})
+      L.marker([p.lat, p.lon], {zIndexOffset:4000, icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="garemk"><b></b><span>' + esc(name) + '</span>' + tag + '</div>'})})
         .on('click', () => { try { openSheet(i); } catch(e){} }).addTo(gLayer);
     });
     // autres gares des lignes (Pau, Lourdes, Tarbes, Bayonne, Dax…) : fiche horaires directe
@@ -114,7 +115,7 @@
       const name = g.n.replace(/^Gare de\s+/i, '');
       const nx = fresh() ? upcoming(g)[0] : null;
       const tag = nx ? '<i class="' + (nx.x === 'supprimé' ? 'ko' : nx.d >= 5 ? 'late' : '') + '">' + esc(nx.h) + '</i>' : '';
-      L.marker([g.lat, g.lon], {zIndexOffset:3900, icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="garemk">🚆 ' + esc(name) + tag + '</div>'})})
+      L.marker([g.lat, g.lon], {zIndexOffset:3900, icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="garemk"><b></b><span>' + esc(name) + '</span>' + tag + '</div>'})})
         .on('click', () => gareModal(g)).addTo(gLayer);
     });
   }
@@ -127,8 +128,9 @@
       '<p class="muted">Trains voyageurs seulement (pas de fret). Indicatif : ne remplace pas les procédures.</p></div>' +
       '<button style="width:100%;padding:13px;border-radius:14px;border:0;background:#2a3b49;color:#eef3f7;font:700 15px system-ui" onclick="document.getElementById(\'trM\').remove()">Fermer</button></div>';
   }
+  const zoomCls = () => { try { document.body.classList.toggle('gz', map.getZoom() >= 12); } catch(e){} };
   window.PNT = {sheet, load, drawGares};
-  const waitPN = () => { if(typeof PN !== 'undefined' && PN.length && typeof map !== 'undefined' && map) drawGares(); else setTimeout(waitPN, 700); };
+  const waitPN = () => { if(typeof PN !== 'undefined' && PN.length && typeof map !== 'undefined' && map){ drawGares(); zoomCls(); map.on('zoomend', zoomCls); } else setTimeout(waitPN, 700); };
   waitPN();
   chipDraw();
   setTimeout(load, 3000);
