@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
 
     /** Mise à jour à distance des pages (dépôt public pn-de-france-web). */
     private void checkWebUpdate() {
-        new Thread(() -> { if (WebUpdater.check(getApplicationContext())) js(UPDATE_BANNER); }).start();
+        new Thread(() -> WebUpdater.check(getApplicationContext(), () -> js(UPDATE_BANNER))).start();
     }
 
     @Override

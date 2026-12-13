@@ -28,6 +28,14 @@ def main():
     if args[:1] == ["--min-apk"]:
         min_apk = int(args[1])
         args = args[2:]
+    if args[:1] == ["--all"]:
+        # tout ce qui est déjà publié + les données générées par la compilation
+        args = args[1:]
+        mp = os.path.join(dest, "manifest.json")
+        have = set(json.load(open(mp))["files"]) if os.path.exists(mp) else set()
+        gen = ["pn.js", "pk.js", "reseau.js", "lignes.js", "incidents.js", "imajnet-login.js", "equipe-lib.js", "annuaire.html", "index.html"]
+        pk = ["pk/" + f for f in sorted(os.listdir(os.path.join(SRC, "pk")))] if os.path.isdir(os.path.join(SRC, "pk")) else []
+        args += sorted(f for f in have | set(gen) | set(pk) if os.path.isfile(os.path.join(SRC, f)) and f != "equipe.js")
     removed = []
     while "--remove" in args:
         i = args.index("--remove")
@@ -52,7 +60,12 @@ def main():
     if min_apk:
         man["minApk"] = min_apk
     man["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-    json.dump(man, open(man_path, "w"), indent=1, sort_keys=True)
+    # ordre du manifeste = ordre de téléchargement : pages et petites données d'abord, bornes PK à la fin
+    heavy = lambda k: k.startswith("pk/") or k == "pk.js"
+    man["files"] = dict(sorted(man["files"].items(), key=lambda kv: (heavy(kv[0]), kv[0])))
+    out = {k: man[k] for k in sorted(man) if k != "files"}
+    out["files"] = man["files"]
+    json.dump(out, open(man_path, "w"), indent=1)
 
 
 if __name__ == "__main__":

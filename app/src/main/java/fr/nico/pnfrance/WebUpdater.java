@@ -102,11 +102,15 @@ public final class WebUpdater {
         return "APK " + apkVersion(c) + " · pages " + p.getString("updated", "d'origine") + " · vérif. " + p.getString("status", "—");
     }
 
-    /** Lit un fichier du dépôt public : API GitHub (sans cache), sinon raw.githubusercontent. */
+    /** Lit un fichier du dépôt public. Le manifeste passe par l'API GitHub (jamais en cache) ;
+     *  les fichiers par raw.githubusercontent (pas de limite de 60 appels/heure), l'API en secours.
+     *  Un fichier périmé est de toute façon rejeté par le contrôle d'empreinte. */
     private static byte[] fetch(String path) {
-        String[][] tries = {
-                {API + path + "?ref=main", "application/vnd.github.raw"},
-                {BASE + path + "?t=" + System.currentTimeMillis(), "*/*"}};
+        boolean manifest = path.equals("manifest.json");
+        String api = API + path + "?ref=main", raw = BASE + path + "?t=" + System.currentTimeMillis();
+        String[][] tries = manifest
+                ? new String[][]{{api, "application/vnd.github.raw"}, {raw, "*/*"}}
+                : new String[][]{{raw, "*/*"}, {api, "application/vnd.github.raw"}};
         for (String[] t : tries) {
             try {
                 java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(t[0]).openConnection();
@@ -162,8 +166,50 @@ public final class WebUpdater {
         } catch (Exception e) { return ""; }
     }
 
-    /** Télécharge les pages modifiées. Retourne true si quelque chose a changé. Hors du fil principal. */
-    static synchronized boolean check(Context c) {
+    /** Grosses données (bornes PK) : téléchargées en second, sans faire attendre le reste. */
+    private static boolean heavy(String path) { return path.startsWith("pk/") || path.equals("pk.js"); }
+
+    /** Télécharge et vérifie un fichier ; true s'il a été remplacé. */
+    private static boolean get(Context c, String path, String want) {
+        try {
+            if (!safe(path) || want.equalsIgnoreCase(localSha(c, path))) return false;
+            byte[] bytes = fetch(encodePath(path));
+            if (bytes == null) return false;
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            StringBuilder sb = new StringBuilder();
+            for (byte b : md.digest(bytes)) sb.append(String.format("%02x", b));
+            if (!sb.toString().equalsIgnoreCase(want)) return false;
+            File f = new File(dir(c), path), tmp = new File(f.getPath() + "." + Thread.currentThread().getId() + ".tmp");
+            File parent = f.getParentFile();
+            if (parent != null) parent.mkdirs();
+            FileOutputStream o = new FileOutputStream(tmp);
+            o.write(bytes);
+            o.close();
+            return tmp.renameTo(f);
+        } catch (Exception e) { return false; }
+    }
+
+    /** Télécharge une liste de fichiers, 6 à la fois. */
+    private static boolean getAll(Context c, java.util.List<String[]> list) {
+        if (list.isEmpty()) return false;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(6);
+        java.util.List<java.util.concurrent.Future<Boolean>> res = new java.util.ArrayList<>();
+        for (String[] f : list) res.add(pool.submit(() -> get(c, f[0], f[1])));
+        boolean changed = false;
+        for (java.util.concurrent.Future<Boolean> r : res) { try { changed |= r.get(); } catch (Exception ignored) {} }
+        pool.shutdown();
+        return changed;
+    }
+
+    /** Ancienne signature (sans annonce intermédiaire). */
+    static boolean check(Context c) { return check(c, null); }
+
+    /**
+     * Télécharge les pages modifiées, en deux temps : d'abord les pages et les petites données
+     * (onReady est alors appelé tout de suite pour proposer la mise à jour), puis les bornes PK, en arrière-plan.
+     * Retourne true si quelque chose a changé. Hors du fil principal.
+     */
+    static synchronized boolean check(Context c, Runnable onReady) {
         long now = System.currentTimeMillis();
         if (now - lastCheck < 60 * 1000L) return false;
         lastCheck = now;
@@ -174,25 +220,23 @@ public final class WebUpdater {
             JSONObject m = new JSONObject(new String(mb, "UTF-8"));
             if (apkVersion(c) < m.optInt("minApk", 0)) { status(c, "APK trop ancienne"); return false; }
             JSONObject files = m.getJSONObject("files");
+            java.util.List<String[]> light = new java.util.ArrayList<>(), big = new java.util.ArrayList<>();
             Iterator<String> it = files.keys();
             while (it.hasNext()) {
-                String path = it.next(), want = files.getString(path);
-                if (!safe(path) || want.equalsIgnoreCase(localSha(c, path))) continue;
-                byte[] bytes = fetch(encodePath(path));
-                if (bytes == null) continue;
-                MessageDigest md = MessageDigest.getInstance("SHA-256");
-                StringBuilder sb = new StringBuilder();
-                for (byte b : md.digest(bytes)) sb.append(String.format("%02x", b));
-                if (!sb.toString().equalsIgnoreCase(want)) continue;
-                File f = new File(dir(c), path), tmp = new File(f.getPath() + ".tmp");
-                File parent = f.getParentFile();
-                if (parent != null) parent.mkdirs();
-                FileOutputStream o = new FileOutputStream(tmp);
-                o.write(bytes);
-                o.close();
-                if (tmp.renameTo(f)) changed = true;
+                String path = it.next();
+                (heavy(path) ? big : light).add(new String[]{path, files.getString(path)});
             }
-            if (changed) prefs(c).edit().putString("updated", m.optString("updated", "")).apply();
+            status(c, "téléchargement");
+            if (getAll(c, light)) {
+                changed = true;
+                prefs(c).edit().putString("updated", m.optString("updated", "")).apply();
+                if (onReady != null) onReady.run();
+            }
+            if (getAll(c, big)) {
+                prefs(c).edit().putString("updated", m.optString("updated", "")).apply();
+                if (!changed && onReady != null) onReady.run();
+                changed = true;
+            }
             status(c, "ok");
         } catch (Exception ignored) {}
         return changed;
