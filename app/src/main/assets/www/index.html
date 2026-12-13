@@ -1456,7 +1456,14 @@ locate();
    +'#appUpd button{min-height:42px;border-radius:10px;padding:0 16px;font:600 15px Inter,system-ui,sans-serif;border:1px solid #2a3b49;background:transparent;color:#eef3f7}'
    +'#appUpd button.go{background:#eef3f7;color:#0d1b26;border-color:#eef3f7}'
    +'@media (prefers-reduced-motion:reduce){#appUpd{transition:none}}';
+  var T0=Date.now(),pending=false;
+  function busy(){var sh=document.getElementById('sheet'),m=document.getElementById('incM');return (sh&&sh.classList.contains('open'))||(m&&m.classList.contains('open'))}
+  function apply(){if(window.PNUpd)PNUpd.reload();else location.reload()}
+  // mise à jour appliquée toute seule : à l'ouverture de l'appli, ou dès qu'on la quitte
+  document.addEventListener('visibilitychange',function(){if(document.hidden&&pending)apply()});
   function show(){
+    pending=true;
+    if(Date.now()-T0<30000&&!busy()){apply();return}
     if(document.getElementById('appUpd'))return;
     var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
     var d=document.createElement('div');d.id='appUpd';d.setAttribute('role','alertdialog');d.setAttribute('aria-label','Nouvelle version disponible');
