@@ -1,0 +1,46 @@
+name: Relevés (trains + vigilance)
+# Les déclenchements programmés de GitHub ne partent pas toujours : ce relevé tourne donc en boucle pendant ~5 h 45
+# (trains toutes les 10 min, vigilance toutes les 30 min), puis se relance lui-même. Le programme horaire reste en secours.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: releves
+  cancel-in-progress: false
+jobs:
+  releves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Relevés en boucle
+        env:
+          WEB_TOKEN: ${{ secrets.WEB_TOKEN }}
+        run: |
+          pip install -q gtfs-realtime-bindings cryptography
+          if [ -n "$WEB_TOKEN" ]; then
+            git clone -q --depth 1 "https://x-access-token:${WEB_TOKEN}@github.com/lito40000/pn-de-france-web.git" ../web
+            git -C ../web config user.name "PN de France (vigilance)"
+            git -C ../web config user.email "actions@users.noreply.github.com"
+          fi
+          start=$(date +%s); n=0
+          while [ $(( $(date +%s) - start )) -lt 20400 ]; do
+            t0=$(date +%s)
+            timeout 300 python3 tools/trains_gtfs.py data/zone.tsv | tail -4 || echo "trains : échec"
+            if [ $((n % 3)) -eq 0 ] && [ -d ../web ]; then
+              ( cd ../web && git pull -q --rebase || true )
+              timeout 200 python3 tools/vigilance.py ../web/vigilance.json | tail -2 || echo "vigilance : échec"
+              ( cd ../web && git add vigilance.json && { git diff --cached --quiet || { git commit -qm "Vigilance météo" && git push -q || true; }; } )
+            fi
+            n=$((n + 1))
+            s=$(( 600 - ($(date +%s) - t0) )); [ $s -gt 0 ] && sleep $s
+          done
+      - name: Relance
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run releves.yml -R "$GITHUB_REPOSITORY" --ref main || true

@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -142,6 +143,15 @@ jobs:
 
       # Mise à jour à distance automatique : pages + PN + bornes PK de cette version vers pn-de-france-web.
       # Nécessite le secret WEB_TOKEN (jeton GitHub avec « Contents : Read and write » sur pn-de-france-web).
+      - name: Start live data loop if stopped
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh run list -R "$GITHUB_REPOSITORY" -w releves.yml --status in_progress --json databaseId -q length 2>/dev/null || echo 1)
+          q=$(gh run list -R "$GITHUB_REPOSITORY" -w releves.yml --status queued --json databaseId -q length 2>/dev/null || echo 1)
+          if [ "$n" = "0" ] && [ "$q" = "0" ]; then gh workflow run releves.yml -R "$GITHUB_REPOSITORY" --ref main && echo "relevés relancés"; else echo "relevés déjà en cours"; fi
+
       - name: Publish remote update
         env:
           WEB_TOKEN: ${{ secrets.WEB_TOKEN }}
