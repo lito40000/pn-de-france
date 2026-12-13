@@ -445,7 +445,9 @@ $('openMenu').addEventListener('click', () => {
   let t = '';
   try { if(window.PNUpd && PNUpd.info) t = PNUpd.info(); } catch(e){}
   const m = /APK (\d+)/.exec(t), pg = /pages ([^·]+)/.exec(t);
-  $('verInfo').textContent = m ? 'Version 1.' + m[1] + (pg ? ' · pages ' + pg[1].trim().replace(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d).*/, '$3/$2 $4') : '') : 'Version : appli web';
+  const vf = /vérif\. (.+)$/.exec(t);
+  $('verInfo').textContent = (m ? 'Version 1.' + m[1] + (pg ? ' · pages ' + pg[1].trim().replace(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d).*/, '$3/$2 $4') : '') : 'Version : appli web')
+    + (vf ? ' · vérif. ' + vf[1] : '') + (window.PN_SRC ? ' · PN ' + window.PN_SRC : '');
 });
 $('vIJT').addEventListener('click', openImajInApp);
 // Dès qu'une fiche s'ouvre : Imajnet est ouvert et connecté en arrière-plan (une fois), pour être prêt au moment du clic.
@@ -1418,7 +1420,47 @@ function locate(){
     err => { locStarted = false; $('count').textContent = 'Position indisponible'; }, {enableHighAccuracy:true, maximumAge:10000});
 }
 $('loc').onclick = () => { if(meMarker){ map.flyTo(meMarker.getLatLng(), Math.max(map.getZoom(), 14), {duration:.6}); } else { firstFix = true; $('count').textContent = 'Recherche de ta position…'; locate(); } };
-function loadData(){ useData(window.PN_DATA); }
+/* Liste des PN toujours à jour : si la copie de l'appli est en retard sur celle publiée (manifeste),
+   la version publiée est téléchargée, gardée dans le téléphone et utilisée à l'ouverture suivante. */
+const PNJ_API = 'https://api.github.com/repos/lito40000/pn-de-france-web/contents/www/';
+async function shaHex(buf){ const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf)); return Array.from(d, x => x.toString(16).padStart(2, '0')).join(''); }
+async function localPnSha(){
+  const t = new Promise(ok => setTimeout(() => ok(''), 3000));
+  const go = (async () => { try { const r = await fetch('pn.js'); return await shaHex(await r.arrayBuffer()); } catch(e){ return ''; } })();
+  return Promise.race([go, t]);
+}
+const apkNum = () => { try { const m = /APK (\d+)/.exec(window.PNUpd ? PNUpd.info() : ''); return m ? m[1] : ''; } catch(e){ return ''; } };
+function loadData(){
+  let ov = null; try {
+    if(localStorage.getItem('pnjs.sha') && localStorage.getItem('pnjs.apk') !== apkNum()){ localStorage.removeItem('pnjs.txt'); localStorage.removeItem('pnjs.sha'); }   // nouvelle APK : ses données d'abord
+    ov = localStorage.getItem('pnjs.sha') && localStorage.getItem('pnjs.txt');
+  } catch(e){}
+  if(!ov || !(window.crypto && crypto.subtle)){ window.PN_SRC = 'appli'; useData(window.PN_DATA); setTimeout(pnSync, 6000); return; }
+  localPnSha().then(sha => {
+    let use = window.PN_DATA;
+    if(sha !== localStorage.getItem('pnjs.sha')){
+      try { const w = {}; new Function('window', ov)(w); if(w.PN_DATA && w.PN_DATA.pn) { use = w.PN_DATA; window.PN_SRC = 'en ligne'; } } catch(e){}
+    } else { try { localStorage.removeItem('pnjs.txt'); localStorage.removeItem('pnjs.sha'); } catch(e){} }   // l'appli a rattrapé
+    if(!window.PN_SRC) window.PN_SRC = 'appli';
+    useData(use); setTimeout(pnSync, 6000);
+  });
+}
+async function pnSync(){
+  try {
+    if(!(window.crypto && crypto.subtle) || navigator.onLine === false) return;
+    const r = await fetch(PNJ_API + 'manifest.json?ref=main&t=' + Date.now(), {headers:{Accept:'application/vnd.github.raw'}, cache:'no-store'});
+    if(!r.ok) return;
+    const want = ((await r.json()).files || {})['pn.js']; if(!want) return;
+    const cur = window.PN_SRC === 'en ligne' ? localStorage.getItem('pnjs.sha') : await localPnSha();
+    if(cur === want) return;
+    const f = await fetch(PNJ_API + 'pn.js?ref=main&t=' + Date.now(), {headers:{Accept:'application/vnd.github.raw'}, cache:'no-store'});
+    if(!f.ok) return;
+    const buf = await f.arrayBuffer();
+    if(await shaHex(buf) !== want) return;
+    localStorage.setItem('pnjs.txt', new TextDecoder().decode(buf)); localStorage.setItem('pnjs.sha', want); localStorage.setItem('pnjs.apk', apkNum());
+    if(window.onAppUpdate) window.onAppUpdate();      // appliqué tout de suite à l'ouverture, sinon en quittant l'appli
+  } catch(e){}
+}
 window.closeSheetIfOpen = () => {
   if($('viewer').classList.contains('open')){ closeViewer(); return true; }
   for(const id of ['docs', 'linePick', 'menu', 'favs', 'near', 'offline']) if($(id).classList.contains('open')){ $(id).classList.remove('open'); return true; } if($('sheet').classList.contains('open')){ closeSheet(); return true; } if($('results').style.display === 'block'){ $('results').style.display = 'none'; return true; } return false; };
