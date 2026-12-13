@@ -88,10 +88,30 @@
       const j = await (await fetch(url, {cache:'no-store'})).json();
       if(j && j.gares){ T = j; try { localStorage.setItem('trains.data', JSON.stringify(T)); } catch(e){} }
     } catch(e){}
-    chipDraw();
+    chipDraw(); drawGares();
     if(window.SHEET_P && document.getElementById('trainsBox')) sheet(window.SHEET_P);
   }
-  window.PNT = {sheet, load};
+  // Gares bien visibles sur la carte : pastille 🚆 avec le nom et le prochain départ ; touche = fiche avec les horaires.
+  const gst = document.createElement('style');
+  gst.textContent = '.garemk{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transform:translate(-50%,-50%);background:#0b5cad;color:#fff;border:2px solid #fff;border-radius:12px;padding:4px 9px;font:700 13px system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.45)}.garemk i{font-style:normal;background:#fff;color:#0b5cad;border-radius:7px;padding:0 5px;font-size:12px}.garemk i.late{background:#ff8c1a;color:#1a0d00}.garemk i.ko{background:#e5261f;color:#fff}';
+  document.head.appendChild(gst);
+  let gLayer = null;
+  function drawGares(){
+    if(typeof map === 'undefined' || !map || typeof PN === 'undefined' || !PN.length) return;
+    if(!gLayer) gLayer = L.layerGroup().addTo(map);
+    gLayer.clearLayers();
+    PN.forEach((p, i) => {
+      if(p.kind !== 'poi' || !/^GARE/i.test(p.title || '')) return;
+      const name = p.title.replace(/^GARE\s+(DE\s+|D'|DU\s+|DES\s+)?/i, '').toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase());
+      const g = fresh() ? findGare(p) : null, nx = g ? upcoming(g)[0] : null;
+      const tag = nx ? '<i class="' + (nx.x === 'supprimé' ? 'ko' : nx.d >= 5 ? 'late' : '') + '">' + esc(nx.h) + '</i>' : '';
+      L.marker([p.lat, p.lon], {zIndexOffset:4000, icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="garemk">🚆 ' + esc(name) + tag + '</div>'})})
+        .on('click', () => { try { openSheet(i); } catch(e){} }).addTo(gLayer);
+    });
+  }
+  window.PNT = {sheet, load, drawGares};
+  const waitPN = () => { if(typeof PN !== 'undefined' && PN.length && typeof map !== 'undefined' && map) drawGares(); else setTimeout(waitPN, 700); };
+  waitPN();
   chipDraw();
   setTimeout(load, 3000);
   setInterval(() => { if(!document.hidden) load(); }, 5 * 60e3);
