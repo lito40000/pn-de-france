@@ -26,7 +26,7 @@
   const css = document.createElement('style');
   css.textContent = `
 .ctrls button.inc{background:#b3261e;border-color:#ff8a80;color:#fff;font-size:22px;position:relative}
-.ctrls button.inc i{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#fff;color:#b3261e;font:700 12px/20px system-ui;font-style:normal;padding:0 5px;display:none}
+.ctrls button.inc i{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;box-sizing:border-box;border-radius:8px;background:#fff;color:#b3261e;border:1.5px solid #b3261e;font:800 10px/13px system-ui;font-style:normal;padding:0 3px;text-align:center;display:none}
 .ctrls button.inc.has i{display:block}
 .incbtn{display:block;width:100%;margin:10px 0 4px;padding:13px;border:0;border-radius:14px;background:#b3261e;color:#fff;font:700 16px system-ui,sans-serif;cursor:pointer}
 .incbtn:active{transform:scale(.98)}
