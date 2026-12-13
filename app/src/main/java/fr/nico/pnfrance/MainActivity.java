@@ -223,7 +223,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new ImajBridge(), "PNImaj");
         web.addJavascriptInterface(new IncBridge(), "PNInc");
         pendingIncident = getIntent() == null ? null : getIntent().getStringExtra("incident");
-        IncidentService.start(getApplicationContext());
+        try { IncidentService.start(getApplicationContext()); } catch (Throwable ignored) {}
+        showLastCrash();
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -264,6 +265,35 @@ public class MainActivity extends Activity {
         // L'ancien « changement d'astreinte » vérifiait des demandes en arrière-plan : on l'arrête.
         try { ((android.app.job.JobScheduler) getSystemService(JOB_SCHEDULER_SERVICE)).cancelAll(); } catch (Exception ignored) {}
         getSharedPreferences("astreinte", MODE_PRIVATE).edit().clear().apply();   // jetons de connexion devenus inutiles
+    }
+
+    /** Après un plantage : affiche ce qui s'est passé (à envoyer en capture pour correction). */
+    private void showLastCrash() {
+        java.io.File f = App.crashFile(this);
+        if (!f.isFile()) return;
+        String txt = WebUpdater.readText(f);
+        f.delete();
+        if (txt == null) return;
+        final String full = txt;
+        String shown = txt.length() > 1800 ? txt.substring(0, 1800) + "…" : txt;
+        android.widget.TextView tv = new android.widget.TextView(this);
+        tv.setText(shown);
+        tv.setTextSize(11);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(40, 20, 40, 20);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("L'appli a planté la dernière fois")
+                .setMessage("Fais une capture d'écran de ce texte et envoie-la pour correction.")
+                .setView(sv)
+                .setPositiveButton("Copier", (d, w) -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Plantage PN de France", full));
+                    Toast.makeText(this, "Copié", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Fermer", null)
+                .show();
     }
 
     private boolean hasLocation() {

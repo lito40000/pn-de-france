@@ -59,12 +59,18 @@ public class IncidentService extends Service {
         return p.getString("topic", null) != null && p.getString("key", null) != null;
     }
 
-    static void start(Context c) {
+    /** Depuis l'appli ouverte : démarrage simple (aucun délai imposé par Android). */
+    static void start(Context c) { start(c, false); }
+
+    /** background = true : démarrage du téléphone / mise à jour de l'appli (Android impose alors le premier plan). */
+    static void start(Context c, boolean background) {
         if (!configured(c)) return;
+        Intent i = new Intent(c, IncidentService.class);
         try {
-            Intent i = new Intent(c, IncidentService.class);
-            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
-        } catch (Exception ignored) {}
+            if (background && Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        } catch (Throwable e) {
+            try { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); } catch (Throwable ignored) {}
+        }
     }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }
@@ -103,9 +109,8 @@ public class IncidentService extends Service {
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID_RUN, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else startForeground(ID_RUN, n);
-        } catch (Exception e) {
-            stopSelf();
-            return START_NOT_STICKY;
+        } catch (Throwable e) {
+            // pas de premier plan possible : on écoute quand même tant que l'appli vit (pas de plantage)
         }
         if (!configured(this)) { stopSelf(); return START_NOT_STICKY; }
         if (!running) {
