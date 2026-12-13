@@ -56,6 +56,10 @@
 #incM .item .ic{font-size:26px}
 #incM .item .tx{flex:1}
 #incM .item small{color:#8fa3b3}
+#incM .item.card{display:block}
+#incM .item .hd{display:flex;gap:12px;align-items:center}
+#incM .item .cm{margin-top:8px;font-size:14px}
+#incM .item .ph{margin-top:8px}#incM .item .ph img{width:100%;max-height:260px;object-fit:cover;border-radius:10px;display:block}
 #incM .warn{background:#3a2a10;border:1px solid #ffb02e;border-radius:12px;padding:10px;margin:10px 0;font-size:14px}
 #incM .warn button{margin-top:8px;padding:9px 12px;border-radius:10px;border:0;background:#ffb02e;color:#141f29;font-weight:700}
 .incMk{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;border:3px solid #fff;box-shadow:0 0 0 3px #b3261e,0 4px 12px rgba(0,0,0,.5);animation:incP 1.6s infinite}
@@ -381,13 +385,15 @@ void main(){
     poll();
     const a = active();
     show('<h3>⚠ Incidents en cours</h3>' +
-      (a.length ? a.map(o => { const ty = TY[o.t] || {ico:'⚠', name:'Incident'}; return '<div class="item" data-id="' + esc(o.id) + '"><span class="ic">' + ty.ico + '</span><span class="tx"><b>' + esc(ty.name) + '</b><br>' + esc(where(o)) + '<br><small>' + ago(o.at) + (o.by ? ' · ' + esc(o.by) : '') + '</small></span>›</div>'; }).join('')
-               : '<p class="muted">Aucun incident en cours.</p>') +
-      '<p><b>Pour signaler :</b> touche la voie sur la carte à l\'endroit de l\'incident (ou cherche le PK, ex. « 215+300 »), puis <b>« Signaler un incident à ce PK »</b>.</p>' +
-      phoneWarn() + '<div class="row"><button id="incX">Fermer</button></div>');
-    bindWarn();
+      (a.length ? a.map(o => { const ty = TY[o.t] || {ico:'⚠', name:'Incident'};
+        return '<div class="item card" data-id="' + esc(o.id) + '"><div class="hd"><span class="ic">' + ty.ico + '</span><span class="tx"><b>' + esc(ty.name) + '</b><br>' + esc(where(o)) +
+          '<br><small>' + ago(o.at) + (o.by ? ' · ' + esc(o.by) : '') + '</small></span>›</div>' +
+          (o.c ? '<div class="cm">' + esc(o.c) + '</div>' : '') + (o.ph ? '<div class="ph" data-ph="' + esc(o.id) + '"><span class="muted">Chargement de la photo…</span></div>' : '') + '</div>'; }).join('')
+        : '<p class="muted">Aucun incident en cours.</p>') +
+      '<div class="row"><button id="incX">Fermer</button></div>');
     $('incX').onclick = close;
     $('incBox').querySelectorAll('.item').forEach(el => el.onclick = () => { const o = INC[el.dataset.id]; close(); map.setView([o.lat, o.lon], Math.max(map.getZoom(), 16)); setTimeout(() => detail(o.id), 400); });
+    $('incBox').querySelectorAll('[data-ph]').forEach(el => { const o = INC[el.dataset.ph]; photoURL(o).then(u => { el.innerHTML = u ? '<img src="' + u + '">' : '<span class="muted">Photo plus disponible</span>'; }); });
   }
 
   function focus(id){
