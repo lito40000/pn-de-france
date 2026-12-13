@@ -66,7 +66,7 @@
     if(!fresh()){ chip.classList.remove('on'); return; }
     let ko = 0, late = 0;
     for(const g of T.gares || []) for(const d of upcoming(g)){ if(d.x === 'supprimé') ko++; else if(d.d >= 15) late++; }
-    chip.textContent = '🚆 ' + (ko || late ? (ko ? ko + ' supp.' : '') + (ko && late ? ' · ' : '') + (late ? late + ' ret.' : '') : 'Trains');
+    chip.innerHTML = '<img src="train-logo.png" alt="" style="width:24px;height:24px;border-radius:50%;margin-left:-6px;flex:none">' + (ko || late ? (ko ? ko + ' supp.' : '') + (ko && late ? ' · ' : '') + (late ? late + ' ret.' : '') : 'Trains');
     chip.style.background = ko ? '#e5261f' : late ? '#d9480f' : '#b3261e'; chip.style.color = '#fff';
     chip.classList.add('on');
   }
@@ -76,7 +76,7 @@
     const list = (T.gares || []).filter(g => upcoming(g).length).sort((a, b) => (a.add ? 1 : 0) - (b.add ? 1 : 0) || a.n.localeCompare(b.n, 'fr'));
     let m = document.getElementById('trM');
     if(!m){ m = document.createElement('div'); m.id = 'trM'; m.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center'; document.body.appendChild(m); m.onclick = e => { if(e.target === m) m.remove(); }; }
-    m.innerHTML = '<div style="background:#141f29;color:#eef3f7;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:88vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));font:15px system-ui"><h3 style="margin:0 0 4px">🚆 Horaires des trains</h3><p style="color:#8fa3b3;font-size:12px;margin:0 0 6px">Relevé ' + age() + ' · données ouvertes SNCF · voyageurs seulement</p><div id="trainsBox">' +
+    m.innerHTML = '<div style="background:#141f29;color:#eef3f7;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:88vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));font:15px system-ui"><h3 style="margin:0 0 4px;display:flex;align-items:center;gap:8px"><img src="train-logo.png" alt="" style="width:30px;height:30px;border-radius:50%">Horaires des trains</h3><p style="color:#8fa3b3;font-size:12px;margin:0 0 6px">Relevé ' + age() + ' · données ouvertes SNCF · voyageurs seulement</p><div id="trainsBox">' +
       (bad.length ? '<h4 style="color:#ff8a80">⚠ Supprimés / en retard</h4>' + bad.map(([g, d]) => '<div class="muted" style="margin-top:8px">' + esc(g.n.replace(/^Gare (de |d'|du )/i, '')) + '</div>' + row(d)).join('') : '') +
       list.map(g => '<details' + (g.add ? '' : ' open') + ' style="margin-top:10px"><summary style="font-weight:700;cursor:pointer">' + esc(g.n.replace(/^Gare (de |d'|du )/i, '')) + ' <span class="muted">· ' + upcoming(g).length + ' départs</span></summary>' + upcoming(g).slice(0, 6).map(row).join('') + '</details>').join('') +
       '</div><button style="width:100%;margin-top:12px;padding:13px;border-radius:14px;border:0;background:#2a3b49;color:#eef3f7;font:700 15px system-ui" onclick="document.getElementById(\'trM\').remove()">Fermer</button></div>';
