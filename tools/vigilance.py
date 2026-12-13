@@ -132,6 +132,8 @@ def main(out_path):
             unknown.add(area)
             continue
         k, name = event_of(e.findtext("cap:event", "", NS) or e.findtext("a:title", "", NS))
+        if k == "avalanches":
+            continue      # pas utile pour la voie
         d = depts.setdefault(code, {"l": 0, "ev": {}})
         cur = d["ev"].get(k)
         if not cur or lvl > cur["l"]:

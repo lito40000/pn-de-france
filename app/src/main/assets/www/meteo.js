@@ -33,7 +33,7 @@
   window.closeSheetIfOpen = function(){ if(M.classList.contains('open')){ M.classList.remove('open'); return true; } return prev ? prev() : false; };
 
   const now = () => Date.now() / 1000;
-  const live = ev => !ev.to || ev.to > now();
+  const live = ev => ev.t !== 'Avalanches' && (!ev.to || ev.to > now());   // avalanches : pas utile pour la voie
   function inView(){
     if(!V || !V.depts || typeof map === 'undefined' || !map) return [];
     const b = map.getBounds().pad(0.15), c = map.getCenter(), out = [];
