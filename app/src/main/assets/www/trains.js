@@ -1,0 +1,99 @@
+// Prochains trains voyageurs dans les gares du secteur (API SNCF, relevé toutes les 10 min par le serveur de fabrication).
+// - fiche d'une gare : prochains départs, retards, suppressions ;
+// - pastille sur la carte quand des trains sont supprimés ou très en retard dans le secteur.
+// Horaires indicatifs : ne remplacent jamais les procédures de sécurité.
+(function(){
+  const TOPIC = 'pnfr_trains_4b90199a00d648d595248b20';
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+  let T = null;
+  try { T = JSON.parse(localStorage.getItem('trains.data')); } catch(e){}
+
+  const st = document.createElement('style');
+  st.textContent = `
+#trainsBox{margin:10px 0 4px}
+#trainsBox h4{margin:6px 0 8px;font:700 15px system-ui,sans-serif;display:flex;justify-content:space-between;align-items:baseline}
+#trainsBox h4 small{font-weight:500;color:#8fa3b3;font-size:12px}
+#trainsBox .tr{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line,#2a3b49);border-radius:12px;margin:6px 0}
+#trainsBox .tr .h{font:800 17px system-ui;min-width:52px}
+#trainsBox .tr .h s{display:block;font:500 12px system-ui;color:#8fa3b3}
+#trainsBox .tr .w{flex:1;min-width:0}
+#trainsBox .tr .w b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trainsBox .tr .w span{font-size:12px;color:#8fa3b3}
+#trainsBox .bd{padding:3px 8px;border-radius:8px;font:700 12px system-ui;white-space:nowrap}
+#trainsBox .ok{background:#1f7a3f;color:#fff}#trainsBox .late{background:#ff8c1a;color:#1a0d00}#trainsBox .ko{background:#e5261f;color:#fff}
+#trainsBox .muted{color:#8fa3b3;font-size:12px;margin:6px 0}
+#trChip{position:absolute;z-index:1050;left:12px;top:calc(170px + env(safe-area-inset-top,0px));display:none;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:14px;border:0;background:#e5261f;color:#fff;font:700 15px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#trChip.on{display:flex}`;
+  document.head.appendChild(st);
+  const chip = document.createElement('button'); chip.id = 'trChip'; document.body.appendChild(chip);
+
+  const fresh = () => T && T.updated && Date.now() / 1000 - T.updated < 45 * 60;
+  const upcoming = g => (g.deps || []).filter(d => !d.t || d.t > Date.now() / 1000 - 120);
+  const age = () => { const m = Math.round((Date.now() / 1000 - T.updated) / 60); return m < 1 ? 'à l\'instant' : 'il y a ' + m + ' min'; };
+  function findGare(p){
+    if(!T || !T.gares || !p) return null;
+    const n = norm(p.title);
+    let best = T.gares.find(g => norm(g.n) === n);
+    if(!best) best = T.gares.find(g => Math.hypot(g.lat - p.lat, g.lon - p.lon) < 0.01);
+    return best || null;
+  }
+  function row(d){
+    const bd = d.x === 'supprimé' ? '<span class="bd ko">Supprimé</span>'
+      : d.d >= 5 ? '<span class="bd late">+' + d.d + ' min</span>'
+      : d.x ? '<span class="bd late">' + esc(d.x) + '</span>' : '<span class="bd ok">À l\'heure</span>';
+    return '<div class="tr"><div class="h">' + esc(d.h) + (d.d >= 1 && d.b && d.b !== d.h ? '<s>' + esc(d.b) + '</s>' : '') + '</div>' +
+      '<div class="w"><b>→ ' + esc(d.dir || '?') + '</b><span>' + esc([d.mode, d.num].filter(Boolean).join(' ')) + (d.msg ? ' · ' + esc(d.msg) : '') + '</span></div>' + bd + '</div>';
+  }
+  function sheet(p){
+    let box = document.getElementById('trainsBox');
+    const g = p && p.kind === 'poi' && /^GARE/i.test(p.title || '') ? findGare(p) : null;
+    if(!g && !(p && p.kind === 'poi' && /^GARE/i.test(p.title || ''))){ if(box) box.remove(); return; }
+    if(!box){
+      box = document.createElement('div'); box.id = 'trainsBox';
+      const anchor = document.getElementById('incBtn');
+      if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor); else return;
+    }
+    if(!g || !fresh()){ box.innerHTML = '<h4>🚆 Prochains départs</h4><p class="muted">Horaires indisponibles pour le moment.</p>'; return; }
+    const deps = upcoming(g).slice(0, 8);
+    box.innerHTML = '<h4>🚆 Prochains départs <small>relevé ' + age() + '</small></h4>' +
+      (deps.length ? deps.map(row).join('') : '<p class="muted">Aucun départ dans les 4 prochaines heures.</p>') +
+      '<p class="muted">Trains voyageurs seulement (pas de fret). Indicatif : ne remplace pas les procédures.</p>';
+  }
+  function chipDraw(){
+    if(!fresh()){ chip.classList.remove('on'); return; }
+    let ko = 0, late = 0;
+    for(const g of T.gares || []) for(const d of upcoming(g)){ if(d.x === 'supprimé') ko++; else if(d.d >= 15) late++; }
+    if(!ko && !late){ chip.classList.remove('on'); return; }
+    chip.textContent = '🚆 ' + (ko ? ko + ' supprimé' + (ko > 1 ? 's' : '') : '') + (ko && late ? ' · ' : '') + (late ? late + ' en retard' : '');
+    chip.style.background = ko ? '#e5261f' : '#ff8c1a'; chip.style.color = ko ? '#fff' : '#1a0d00';
+    chip.classList.add('on');
+  }
+  chip.onclick = () => {
+    const items = [];
+    for(const g of T.gares || []) for(const d of upcoming(g)) if(d.x === 'supprimé' || d.d >= 15) items.push([g, d]);
+    let m = document.getElementById('trM');
+    if(!m){ m = document.createElement('div'); m.id = 'trM'; m.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center'; document.body.appendChild(m); m.onclick = e => { if(e.target === m) m.remove(); }; }
+    m.innerHTML = '<div style="background:#141f29;color:#eef3f7;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:85vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));font:15px system-ui"><h3 style="margin:0 0 6px">🚆 Trains perturbés dans le secteur</h3><div id="trainsBox">' +
+      items.map(([g, d]) => '<div class="muted" style="margin-top:10px">' + esc(g.n) + '</div>' + row(d)).join('') + '</div><p style="color:#8fa3b3;font-size:12px">Relevé ' + age() + ' · API SNCF</p>' +
+      '<button style="width:100%;padding:13px;border-radius:14px;border:0;background:#2a3b49;color:#eef3f7;font:700 15px system-ui" onclick="document.getElementById(\'trM\').remove()">Fermer</button></div>';
+  };
+  async function load(){
+    try {
+      const r = await fetch('https://ntfy.sh/' + TOPIC + '/json?poll=1&since=40m', {cache:'no-store'});
+      if(!r.ok) return;
+      let url = null;
+      for(const line of (await r.text()).split('\n')){ try { const m = JSON.parse(line); if(m.attachment && m.attachment.url) url = m.attachment.url; } catch(e){} }
+      if(!url) return;
+      const j = await (await fetch(url, {cache:'no-store'})).json();
+      if(j && j.gares){ T = j; try { localStorage.setItem('trains.data', JSON.stringify(T)); } catch(e){} }
+    } catch(e){}
+    chipDraw();
+    if(window.SHEET_P && document.getElementById('trainsBox')) sheet(window.SHEET_P);
+  }
+  window.PNT = {sheet, load};
+  chipDraw();
+  setTimeout(load, 3000);
+  setInterval(() => { if(!document.hidden) load(); }, 5 * 60e3);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) load(); });
+})();

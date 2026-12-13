@@ -812,6 +812,7 @@ function openSheet(i){
   $('info').innerHTML = rows.map(r => '<div><small>' + r[0] + '</small><span>' + r[1].replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</span></div>').join('');
   $('mLigne').textContent = p.ligne; $('mVoie').textContent = p.voie; $('mPk').textContent = p.pk;
   window.SHEET_P = p;
+  try { window.PNT && PNT.sheet(p); } catch(e){}
   $('incBtn').style.display = (p.ligne && p.ligne !== '—' && p.pk && p.pk !== '—') ? '' : 'none';
   const ll = p.lat.toFixed(5) + ',' + p.lon.toFixed(5);
   $('cc').textContent = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
@@ -1536,5 +1537,6 @@ locate();
 <script src="incidents.js" onerror="0"></script>
 <script src="apkupdate.js" onerror="0"></script>
 <script src="meteo.js" onerror="0"></script>
+<script src="trains.js" onerror="0"></script>
 </body>
 </html>
