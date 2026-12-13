@@ -139,6 +139,8 @@ html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font-famil
 .chip.doc{background:#1e5aa8;border-color:#1e5aa8;color:#fff}
 .chip-lbl{flex:none;color:#334;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-left:4px;background:#ffffffcc;padding:3px 7px;border-radius:8px}
 .results{top:104px!important}
+.top .results{left:-54px}   /* centrée sur l'écran (le bouton ☰ fait 46 px + 8 px d'écart) */
+#q::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .panel,.viewer{position:fixed;inset:0;z-index:2500;background:#0f1922;display:none;flex-direction:column}
 .panel.open,.viewer.open{display:flex}
 .phead,.vhead{display:flex;align-items:center;gap:10px;padding:calc(14px + var(--safe-t)) 14px 12px;border-bottom:1px solid var(--line)}
