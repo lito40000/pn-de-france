@@ -22,6 +22,7 @@ RT = ["https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates",
 TOPIC = "pnfr_trains_" + hashlib.sha256(b"pn-de-france/trains/v1").hexdigest()[:24]
 PARIS = ZoneInfo("Europe/Paris")
 HORIZON = 4 * 3600
+BBOX = (42.85, -1.65, 44.05, 1.55)   # Sud-Ouest : Bayonne – Dax – Pau – Tarbes – Toulouse
 
 
 def get(url, timeout=120):
@@ -60,16 +61,38 @@ def main(zone_path, out_path=None):
     z = zipfile.ZipFile(io.BytesIO(get(GTFS)))
     names = set(z.namelist())
 
-    # arrêts proches de chaque gare (400 m)
-    stop_gare = {}
+    stops = {}
     for s in rows(z, "stops.txt"):
         try:
-            la, lo = float(s["stop_lat"]), float(s["stop_lon"])
+            stops[s["stop_id"]] = (float(s["stop_lat"]), float(s["stop_lon"]), s.get("stop_name", ""), s.get("parent_station", ""), s.get("location_type", ""))
         except (ValueError, KeyError):
+            pass
+
+    # toutes les gares desservies par les trains qui passent dans les gares de la carte (lignes 650000 / 656000…)
+    seed = {sid for sid, (la, lo, *_r) in stops.items() if any(dist(g["lat"], g["lon"], la, lo) < 400 for g in G)}
+    seed_trips = {st["trip_id"] for st in rows(z, "stop_times.txt") if st["stop_id"] in seed}
+    served = {st["stop_id"] for st in rows(z, "stop_times.txt") if st["trip_id"] in seed_trips}
+    for sid in served:
+        la, lo, name, parent, _lt = stops.get(sid, (0, 0, "", "", ""))
+        if parent and parent in stops:
+            la, lo, name = stops[parent][:3]
+        if not (BBOX[0] <= la <= BBOX[2] and BBOX[1] <= lo <= BBOX[3]):
             continue
+        if any(dist(g["lat"], g["lon"], la, lo) < 600 for g in G):
+            continue
+        G.append({"n": "Gare de " + name.replace("Gare de ", ""), "pk": "", "lat": round(la, 6), "lon": round(lo, 6), "add": 1})
+    print("gares :", len(G), "dont", sum(1 for g in G if g.get("add")), "ajoutées depuis les horaires")
+
+    # arrêts proches de chaque gare (400 m)
+    stop_gare = {}
+    for sid, (la, lo, *_r) in stops.items():
+        best = None
         for i, g in enumerate(G):
-            if dist(g["lat"], g["lon"], la, lo) < 400:
-                stop_gare[s["stop_id"]] = i
+            d = dist(g["lat"], g["lon"], la, lo)
+            if d < 400 and (best is None or d < best[0]):
+                best = (d, i)
+        if best:
+            stop_gare[sid] = best[1]
     print("arrêts reconnus :", {G[i]["n"]: sum(1 for v in stop_gare.values() if v == i) for i in range(len(G))})
 
     # services actifs aujourd'hui et demain (dates locales)
@@ -112,9 +135,7 @@ def main(zone_path, out_path=None):
             base = datetime(d.year, d.month, d.day, tzinfo=PARIS).timestamp() + secs(st["departure_time"])
             if now - 600 <= base <= now + HORIZON:
                 deps.append([g, tid, st["stop_id"], seq, base])
-    stop_names = {}
-    for s in rows(z, "stops.txt"):
-        stop_names[s["stop_id"]] = s.get("stop_name", "")
+    stop_names = {sid: v[2] for sid, v in stops.items()}
     print("départs prévus trouvés :", len(deps))
 
     # temps réel

@@ -108,6 +108,24 @@
       L.marker([p.lat, p.lon], {zIndexOffset:4000, icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="garemk">🚆 ' + esc(name) + tag + '</div>'})})
         .on('click', () => { try { openSheet(i); } catch(e){} }).addTo(gLayer);
     });
+    // autres gares des lignes (Pau, Lourdes, Tarbes, Bayonne, Dax…) : fiche horaires directe
+    if(T && T.gares) T.gares.forEach(g => {
+      if(!g.add) return;
+      const name = g.n.replace(/^Gare de\s+/i, '');
+      const nx = fresh() ? upcoming(g)[0] : null;
+      const tag = nx ? '<i class="' + (nx.x === 'supprimé' ? 'ko' : nx.d >= 5 ? 'late' : '') + '">' + esc(nx.h) + '</i>' : '';
+      L.marker([g.lat, g.lon], {zIndexOffset:3900, icon:L.divIcon({className:'', iconSize:[0, 0], html:'<div class="garemk">🚆 ' + esc(name) + tag + '</div>'})})
+        .on('click', () => gareModal(g)).addTo(gLayer);
+    });
+  }
+  function gareModal(g){
+    const deps = fresh() ? upcoming(g).slice(0, 10) : [];
+    let m = document.getElementById('trM');
+    if(!m){ m = document.createElement('div'); m.id = 'trM'; m.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center'; document.body.appendChild(m); m.onclick = e => { if(e.target === m) m.remove(); }; }
+    m.innerHTML = '<div style="background:#141f29;color:#eef3f7;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:85vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));font:15px system-ui"><h3 style="margin:0 0 6px">🚆 ' + esc(g.n) + '</h3><div id="trainsBox">' +
+      (!fresh() ? '<p class="muted">Horaires indisponibles pour le moment.</p>' : deps.length ? '<h4>Prochains départs <small>relevé ' + age() + '</small></h4>' + deps.map(row).join('') : '<p class="muted">Aucun départ dans les 4 prochaines heures.</p>') +
+      '<p class="muted">Trains voyageurs seulement (pas de fret). Indicatif : ne remplace pas les procédures.</p></div>' +
+      '<button style="width:100%;padding:13px;border-radius:14px;border:0;background:#2a3b49;color:#eef3f7;font:700 15px system-ui" onclick="document.getElementById(\'trM\').remove()">Fermer</button></div>';
   }
   window.PNT = {sheet, load, drawGares};
   const waitPN = () => { if(typeof PN !== 'undefined' && PN.length && typeof map !== 'undefined' && map) drawGares(); else setTimeout(waitPN, 700); };
