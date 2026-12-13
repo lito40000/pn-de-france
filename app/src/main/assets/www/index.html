@@ -875,6 +875,11 @@ const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').repla
 let tmr;
 $('q').addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(search, 120); $('clear').style.display = $('q').value ? 'block' : 'none'; });
 $('q').addEventListener('focus', () => { if(lineFilter && !$('q').value) search(true); });
+// la liste des résultats se ferme dès qu'on touche ailleurs (carte, boutons…)
+document.addEventListener('pointerdown', e => {
+  if($('results').style.display !== 'block' || e.target.closest('.search')) return;
+  $('results').style.display = 'none'; $('q').blur();
+}, true);
 $('q').addEventListener('keydown', e => { if(e.key === 'Enter'){ const b = $('results').querySelector('button'); if(b) b.click(); } });
 $('clear').onclick = () => { $('q').value = ''; $('clear').style.display = 'none'; $('results').style.display = 'none'; };
 function search(force){
