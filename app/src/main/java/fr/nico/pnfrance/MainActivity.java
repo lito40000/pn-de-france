@@ -120,6 +120,73 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Incidents de l'équipe : réglage de la veille (notifications) et incidents reçus. */
+    private String pendingIncident;
+    private static final int REQ_NOTIF = 3;
+
+    public class IncBridge {
+        @JavascriptInterface
+        public void configure(String topic, String key, String device) {
+            IncidentService.configure(getApplicationContext(), topic, key, device);
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            });
+        }
+
+        @JavascriptInterface
+        public void disable() { IncidentService.disable(getApplicationContext()); }
+
+        @JavascriptInterface
+        public String list() { return IncidentService.list(getApplicationContext()); }
+
+        @JavascriptInterface
+        public String pending() { String p = pendingIncident; pendingIncident = null; return p == null ? "" : p; }
+
+        /** « ok » si les notifications sont autorisées et la batterie ne bride pas l'appli. */
+        @JavascriptInterface
+        public String status() {
+            boolean notif = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+            boolean batt = true;
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                batt = pm.isIgnoringBatteryOptimizations(getPackageName());
+            } catch (Exception ignored) {}
+            return (notif ? "notif" : "nonotif") + "," + (batt ? "batt" : "nobatt") + "," + (IncidentService.configured(MainActivity.this) ? "on" : "off");
+        }
+
+        /** Demande de ne pas brider l'appli (sinon le téléphone peut couper la veille en veille prolongée). */
+        @JavascriptInterface
+        public void battery() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Exception e) {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void notifSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    startActivity(i);
+                } catch (Exception ignored) {}
+            });
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String id = intent == null ? null : intent.getStringExtra("incident");
+        if (id != null && web != null) js("window.PNI?PNI.focus(" + org.json.JSONObject.quote(id) + "):0");
+    }
+
     public class UpdBridge {
         @JavascriptInterface
         public void reload() { runOnUiThread(() -> loadPage(currentPage)); }
@@ -154,6 +221,9 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new LocBridge(), "PNLoc");
         web.addJavascriptInterface(new UpdBridge(), "PNUpd");
         web.addJavascriptInterface(new ImajBridge(), "PNImaj");
+        web.addJavascriptInterface(new IncBridge(), "PNInc");
+        pendingIncident = getIntent() == null ? null : getIntent().getStringExtra("incident");
+        IncidentService.start(getApplicationContext());
 
         web.setWebViewClient(new WebViewClient() {
             @Override
