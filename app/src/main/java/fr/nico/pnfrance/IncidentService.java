@@ -218,6 +218,34 @@ public class IncidentService extends Service {
         } catch (Exception ignored) {}
     }
 
+    /** Photo de l'incident (pièce jointe chiffrée : iv sur 12 octets puis données). */
+    private android.graphics.Bitmap photo(String url) {
+        if (url == null || !url.startsWith("https://")) return null;
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(20000);
+            if (c.getResponseCode() != 200) return null;
+            java.io.InputStream in = c.getInputStream();
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int k;
+            while ((k = in.read(buf)) > 0 && out.size() < 8 * 1024 * 1024) out.write(buf, 0, k);
+            in.close();
+            byte[] all = out.toByteArray();
+            if (all.length < 30) return null;
+            Cipher ci = Cipher.getInstance("AES/GCM/NoPadding");
+            ci.init(Cipher.DECRYPT_MODE, new SecretKeySpec(Base64.decode(prefs(this).getString("key", ""), Base64.DEFAULT), "AES"),
+                    new GCMParameterSpec(128, java.util.Arrays.copyOfRange(all, 0, 12)));
+            byte[] jpg = ci.doFinal(all, 12, all.length - 12);
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = 2;
+            return android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.length, o);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     static String typeName(String t) {
         switch (t == null ? "" : t) {
             case "catenaire": return "Caténaire";
@@ -239,10 +267,16 @@ public class IncidentService extends Service {
         String by = inc.optString("by");
         String body = (text.isEmpty() ? (closed ? "Incident terminé" : "Touchez pour voir l'endroit sur la carte") : text) + (by.isEmpty() ? "" : "\n— " + by);
         int nid = 5000 + (inc.optString("id").hashCode() & 0xfff);
-        Notification n = builder(CH_ALERT)
+        android.graphics.Bitmap pic = closed ? null : photo(inc.optString("ph"));
+        Notification.Style style = pic != null
+                ? new Notification.BigPictureStyle().bigPicture(pic).setSummaryText(body)
+                : new Notification.BigTextStyle().bigText(body);
+        Notification.Builder nb = builder(CH_ALERT);
+        if (pic != null) nb.setLargeIcon(pic);
+        Notification n = nb
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setStyle(style)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_ALARM)

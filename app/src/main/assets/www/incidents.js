@@ -1,7 +1,7 @@
 // Incidents signalés par l'équipe : Caténaire, Voie, SE, Arbre(s) tombé(s).
 // Un incident se signale depuis un PK pointé sur la carte (toucher la voie, ou un PN) : ligne + PK + hecto.
-// Il part CHIFFRÉ avec le code d'équipe sur un canal secret (ntfy.sh) ; chaque téléphone de l'équipe le reçoit
-// en notification (Android : veille de l'appli, même fermée) et le voit sur la carte. Sans le code d'équipe : illisible.
+// Il part CHIFFRÉ sur un canal commun (ntfy.sh) ; chaque téléphone qui a l'appli le reçoit en notification
+// (Android : veille de l'appli, même fermée) et le voit sur la carte, avec remarques et photo.
 (function(){
   const NTFY = 'https://ntfy.sh/';
   const TYPES = [
@@ -41,6 +41,11 @@
 #incM .types button.on{border-color:#ff5a4e;background:#3a1512}
 #incM textarea,#incM input{width:100%;box-sizing:border-box;margin:6px 0;padding:11px;border-radius:12px;border:1px solid #2a3b49;background:#0d1b26;color:#eef3f7;font:15px system-ui}
 #incM textarea{min-height:70px;resize:vertical}
+#incM select{width:100%;margin:8px 0;padding:14px 12px;border-radius:12px;border:2px solid #ff5a4e;background:#0d1b26;color:#eef3f7;font:700 17px system-ui;appearance:auto}
+#incM .phbtn{display:block;text-align:center;margin:6px 0;padding:13px;border-radius:12px;border:1px dashed #8fa3b3;color:#eef3f7;font-weight:700;cursor:pointer}
+#incM .phbtn input{display:none}
+#incM .pv{position:relative;margin:6px 0}#incM .pv img,#incM img.ph{width:100%;border-radius:12px;display:block}
+#incM .pv button{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:17px;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:16px}
 #incM .row{display:flex;gap:10px;margin-top:10px}
 #incM .row button{flex:1;padding:13px;border-radius:14px;border:0;font:700 15px system-ui;cursor:pointer;background:#2a3b49;color:#eef3f7}
 #incM .row button.go{background:#b3261e;color:#fff}
@@ -144,26 +149,18 @@ void main(){
     raf = requestAnimationFrame(frame);
   }
 
-  // ---------- clé et canal de l'équipe (tirés du code d'équipe) ----------
-  let K = null;   // {topic, key (CryptoKey), raw (b64)}
+  // ---------- canal commun à tous les téléphones qui ont l'appli (pas de code d'équipe) ----------
+  // Les messages restent chiffrés : illisibles pour qui n'a pas l'appli.
+  const RAW = 'c+STyOMhQ7DUUmrg16Nt9CwA+w0NiE8MAIcsnHsYwyw=';
+  let K = null;   // {topic, key}
   async function team(){
-    const code = window.PNE && PNE.code();
-    if(!code || !(window.crypto && crypto.subtle)) return null;
-    if(K && K.code === code) return K;
-    let raw = null;
-    const cache = ls.get('inc.k');
-    if(cache){ const [c, r] = cache.split('|'); if(c === code) raw = r; }
-    if(!raw){
-      say('Préparation des alertes incidents…');
-      const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']);
-      const bits = await crypto.subtle.deriveBits({name:'PBKDF2', salt:enc.encode('pn-de-france/incidents/v1'), iterations:600000, hash:'SHA-256'}, base, 256);
-      raw = b64(bits); ls.set('inc.k', code + '|' + raw);
-    }
-    const rb = unb64(raw);
+    if(K) return K;
+    if(!(window.crypto && crypto.subtle)) return null;
+    const rb = unb64(RAW);
     const topic = 'pnfr_' + hex(await crypto.subtle.digest('SHA-256', new Uint8Array([...rb, ...enc.encode('/canal')]))).slice(0, 32);
     const key = await crypto.subtle.importKey('raw', rb, 'AES-GCM', false, ['encrypt', 'decrypt']);
-    K = {code, topic, key, raw};
-    if(window.PNInc) try { PNInc.configure(topic, raw, dev()); } catch(e){}
+    K = {topic, key};
+    if(window.PNInc) try { PNInc.configure(topic, RAW, dev()); } catch(e){}
     return K;
   }
   function dev(){ let d = ls.get('inc.dev'); if(!d){ d = Math.random().toString(36).slice(2, 12); ls.set('inc.dev', d); } return d; }
@@ -173,6 +170,49 @@ void main(){
     const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, k.key, enc.encode(JSON.stringify(obj)));
     return 'pnfr1:' + b64(iv) + '.' + b64(ct);
   }
+  /** Photo : réduite (1280 px, JPEG), chiffrée (iv + données), déposée en pièce jointe sur le canal. */
+  async function shrink(file){
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+      const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      return await new Promise(ok => cv.toBlob(b => ok(b), 'image/jpeg', .72));
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function uploadPhoto(blob){
+    const k = await team(), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, k.key, await blob.arrayBuffer()));
+    const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
+    const r = await fetch(NTFY + k.topic + '?filename=photo.bin&message=pnfr-photo', {method:'POST', body:new Blob([all])});
+    if(!r.ok) throw new Error('photo refusée (' + r.status + ')');
+    const j = await r.json();
+    if(!j.attachment || !j.attachment.url) throw new Error('photo non enregistrée');
+    return j.attachment.url;
+  }
+  const PH = {};
+  async function photoURL(o){
+    if(!o.ph) return null;
+    if(PH[o.id]) return PH[o.id];
+    let data = ls.get('inc.ph.' + o.id);
+    if(!data){
+      try {
+        const r = await fetch(o.ph, {cache:'force-cache'}); if(!r.ok) return null;
+        const all = new Uint8Array(await r.arrayBuffer()), k = await team();
+        const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:all.slice(0, 12)}, k.key, all.slice(12));
+        data = 'data:image/jpeg;base64,' + b64(pt);
+        // on garde les photos des incidents (la copie en ligne disparaît au bout de quelques heures)
+        try {
+          const keys = Object.keys(localStorage).filter(x => x.indexOf('inc.ph.') === 0);
+          while(keys.length >= 8) localStorage.removeItem(keys.shift());
+          ls.set('inc.ph.' + o.id, data);
+        } catch(e){}
+      } catch(e){ return null; }
+    }
+    return PH[o.id] = data;
+  }
+
   async function open_(body){
     try {
       if(!body || body.indexOf('pnfr1:') !== 0) return null;
@@ -250,13 +290,6 @@ void main(){
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : new Date(t).toLocaleString('fr-FR', {weekday:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}); };
   const where = o => ['Ligne ' + o.line, 'PK ' + o.pk, o.place].filter(x => x && !/undefined|—/.test(x)).join(' · ');
 
-  function needCode(){
-    show('<h3>⚠ Incidents</h3><p>Pour signaler un incident et recevoir ceux de l\'équipe, entre d\'abord le <b>code d\'équipe</b> (le même que pour l\'annuaire).</p>' +
-      '<div class="row"><button id="incAnn" class="go">Entrer le code d\'équipe</button><button id="incX">Fermer</button></div>');
-    $('incX').onclick = close;
-    $('incAnn').onclick = () => { location.href = 'annuaire.html'; };
-  }
-
   function phoneWarn(){
     if(!window.PNInc) return '';
     let st = ''; try { st = PNInc.status(); } catch(e){ return ''; }
@@ -273,33 +306,49 @@ void main(){
   // ---------- signaler (depuis un PK pointé sur la carte) ----------
   async function report(p){
     if(!p || !p.pk || p.pk === '—'){ say('Touche d\'abord la voie à l\'endroit de l\'incident'); return; }
-    if(!(await team())){ needCode(); return; }
+    if(!(await team())){ say('Signalement impossible sur ce téléphone'); return; }
     const pk = String(p.pk).replace(/^≈\s*/, '');
     const name = ls.get('inc.name') || '';
-    let sel = null;
+    let photo = null;
     show('<h3>⚠ Signaler un incident</h3><div class="where">Ligne ' + esc(p.ligne) + ' · PK ' + esc(pk) + (p.kind === 'pt' ? '' : ' · ' + esc(p.title)) + '</div>' +
-      '<div class="muted">Type d\'incident :</div><div class="types">' + TYPES.map(x => '<button data-t="' + x.t + '"><b>' + x.ico + '</b>' + x.name + '</button>').join('') + '</div>' +
-      '<textarea id="incC" placeholder="Précisions (facultatif) : voie 1 ou 2, gravité, circulation possible…"></textarea>' +
-      '<input id="incName" placeholder="Ton nom (affiché à l\'équipe)" value="' + esc(name) + '">' +
+      '<select id="incT"><option value="">— Choisir l\'incident —</option>' + TYPES.map(x => '<option value="' + x.t + '">' + x.ico + '  Incident ' + x.name + '</option>').join('') + '</select>' +
+      '<textarea id="incC" placeholder="Remarques : voie 1 ou 2, gravité, circulation possible…"></textarea>' +
+      '<label class="phbtn" id="incPhL">📷 Ajouter une photo<input type="file" id="incPh" accept="image/*"></label>' +
+      '<div id="incPv"></div>' +
+      '<input id="incName" placeholder="Ton nom (affiché aux autres)" value="' + esc(name) + '">' +
       '<div class="err" id="incErr"></div>' +
-      '<div class="row"><button id="incX">Annuler</button><button id="incGo" class="go">Envoyer à l\'équipe</button></div>' +
-      '<p class="muted">Tous les téléphones de l\'équipe reçoivent une alerte avec la ligne et le PK.</p>');
-    $('incBox').querySelectorAll('.types button').forEach(b => b.onclick = () => { sel = b.dataset.t; $('incBox').querySelectorAll('.types button').forEach(x => x.classList.toggle('on', x === b)); $('incErr').textContent = ''; });
+      '<div class="row"><button id="incX">Annuler</button><button id="incGo" class="go">Valider</button></div>' +
+      '<p class="muted">Tous les téléphones qui ont l\'appli reçoivent une alerte avec la ligne et le PK.</p>');
+    $('incT').onchange = () => { $('incErr').textContent = ''; };
+    $('incPh').onchange = async e => {
+      const f = e.target.files && e.target.files[0]; if(!f) return;
+      $('incPv').innerHTML = '<p class="muted">Préparation de la photo…</p>';
+      try {
+        photo = await shrink(f);
+        const u = URL.createObjectURL(photo);
+        $('incPv').innerHTML = '<div class="pv"><img src="' + u + '"><button id="incPhX">✕</button></div>';
+        $('incPhX').onclick = () => { photo = null; $('incPv').innerHTML = ''; $('incPh').value = ''; };
+        $('incPhL').firstChild.textContent = '📷 Changer la photo';
+      } catch(err){ photo = null; $('incPv').innerHTML = '<p class="err">Photo illisible.</p>'; }
+    };
     $('incX').onclick = close;
     $('incGo').onclick = async () => {
-      if(!sel){ $('incErr').textContent = 'Choisis le type d\'incident.'; return; }
+      const sel = $('incT').value;
+      if(!sel){ $('incErr').textContent = 'Choisis l\'incident dans la liste.'; return; }
       const by = $('incName').value.trim(); ls.set('inc.name', by || null);
       const now = Date.now();
       const o = {v:1, id:dev() + '-' + now.toString(36), t:sel, line:p.ligne, pk, lat:+p.lat, lon:+p.lon,
         place:p.kind === 'pt' ? (p.com || '') : (p.title || ''), c:$('incC').value.trim().slice(0, 500), by, dev:dev(), at:now, u:now, st:'open'};
-      $('incGo').disabled = true; $('incGo').textContent = 'Envoi…';
+      $('incGo').disabled = true;
       try {
+        if(photo){ $('incGo').textContent = 'Envoi de la photo…'; o.ph = await uploadPhoto(photo); }
+        $('incGo').textContent = 'Envoi…';
         await send(o);
         beacon('INCIDENT SIGNALÉ', (TY[sel] || {}).name + ' — ' + where(o));
-        show('<h3>✅ Incident envoyé</h3><p>' + esc((TY[sel] || {}).name) + ' — ' + esc(where(o)) + '</p><p class="muted">Toute l\'équipe est prévenue.</p>' + phoneWarn() + '<div class="row"><button id="incX" class="ok">OK</button></div>');
+        show('<h3>✅ Incident envoyé</h3><p>' + esc((TY[sel] || {}).name) + ' — ' + esc(where(o)) + '</p><p class="muted">Tous les téléphones sont prévenus.</p>' + phoneWarn() + '<div class="row"><button id="incX" class="ok">OK</button></div>');
         bindWarn(); $('incX').onclick = close;
       } catch(e){
-        $('incGo').disabled = false; $('incGo').textContent = 'Envoyer à l\'équipe';
+        $('incGo').disabled = false; $('incGo').textContent = 'Valider';
         $('incErr').textContent = 'Pas envoyé : ' + (navigator.onLine === false ? 'pas de réseau.' : e.message) + ' Réessaie.';
       }
     };
@@ -310,12 +359,13 @@ void main(){
     const o = INC[id]; if(!o) return;
     const ty = TY[o.t] || {ico:'⚠', name:'Incident'};
     show('<h3>' + ty.ico + ' ' + esc(ty.name) + (o.st === 'closed' ? ' — levé' : '') + '</h3><div class="where">' + esc(where(o)) + '</div>' +
-      (o.c ? '<p>' + esc(o.c) + '</p>' : '') +
+      (o.c ? '<p>' + esc(o.c) + '</p>' : '') + (o.ph ? '<div id="incPhoto" class="muted">Chargement de la photo…</div>' : '') +
       '<p class="muted">Signalé ' + ago(o.at) + (o.by ? ' par ' + esc(o.by) : '') + (o.st === 'closed' ? '<br>Levé ' + ago(o.u) + (o.cb ? ' par ' + esc(o.cb) : '') : '') + '</p>' +
       '<div class="err" id="incErr"></div>' +
       '<div class="row"><button id="incGoMap">Voir sur la carte</button>' + (o.st !== 'closed' ? '<button id="incEnd" class="ok">Incident levé</button>' : '') + '</div>' +
       '<div class="row"><button id="incX">Fermer</button></div>');
     $('incX').onclick = close;
+    if(o.ph) photoURL(o).then(u => { const el = $('incPhoto'); if(el) el.innerHTML = u ? '<img class="ph" src="' + u + '">' : 'Photo plus disponible (gardée quelques heures en ligne).'; });
     $('incGoMap').onclick = () => { close(); map.setView([o.lat, o.lon], Math.max(map.getZoom(), 16)); };
     if($('incEnd')) $('incEnd').onclick = async () => {
       if(!confirm('Confirmer : l\'incident est levé ? Toute l\'équipe sera prévenue.')) return;
@@ -327,7 +377,7 @@ void main(){
   }
 
   async function list(){
-    if(!(await team())){ needCode(); return; }
+    await team();
     poll();
     const a = active();
     show('<h3>⚠ Incidents en cours</h3>' +

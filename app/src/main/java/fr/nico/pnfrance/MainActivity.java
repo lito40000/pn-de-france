@@ -122,7 +122,25 @@ public class MainActivity extends Activity {
 
     /** Incidents de l'équipe : réglage de la veille (notifications) et incidents reçus. */
     private String pendingIncident;
-    private static final int REQ_NOTIF = 3;
+    private static final int REQ_NOTIF = 3, REQ_FILE = 4;
+    private android.webkit.ValueCallback<Uri[]> fileCb;
+    private Uri camUri;
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_FILE || fileCb == null) return;
+        Uri[] out = null;
+        if (res == RESULT_OK) {
+            if (data != null && data.getData() != null) out = new Uri[]{data.getData()};
+            else if (camUri != null) {
+                java.io.File f = new java.io.File(PhotoProvider.dir(this), camUri.getLastPathSegment());
+                if (f.length() > 0) out = new Uri[]{camUri};
+            }
+        }
+        fileCb.onReceiveValue(out);
+        fileCb = null;
+    }
 
     public class IncBridge {
         @JavascriptInterface
@@ -247,6 +265,29 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            /** « Ajouter une photo » : appareil photo ou galerie. */
+            @Override
+            public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("image/*");
+                Intent chooser = Intent.createChooser(pick, "Photo de l'incident");
+                try {
+                    java.io.File f = new java.io.File(PhotoProvider.dir(MainActivity.this), "incident-" + System.currentTimeMillis() + ".jpg");
+                    camUri = PhotoProvider.uriFor(f);
+                    Intent cam = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                    cam.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, camUri);
+                    cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    cam.setClipData(android.content.ClipData.newRawUri("", camUri));
+                    chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                } catch (Exception e) { camUri = null; }
+                try { startActivityForResult(chooser, REQ_FILE); }
+                catch (Exception e) { fileCb.onReceiveValue(null); fileCb = null; return false; }
+                return true;
+            }
+
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
                 if (hasLocation()) {
