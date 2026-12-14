@@ -15,6 +15,7 @@
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="google.navigation" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <package android:name="com.sncf.digitalfactory.AppliGares" />
     </queries>
     <application
         android:name=".App"

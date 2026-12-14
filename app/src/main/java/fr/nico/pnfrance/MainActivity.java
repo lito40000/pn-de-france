@@ -276,6 +276,20 @@ public class MainActivity extends Activity {
         catch (Exception e) { js("window.onApkError&&onApkError('Installation impossible')"); }
     }
 
+    /** Ouvre une autre appli installée (ex. Ma Gare SNCF) ; false si elle n'est pas installée. */
+    public class AppBridge {
+        @JavascriptInterface
+        public boolean open(String pkg) {
+            try {
+                Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i == null) return false;
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return true;
+            } catch (Exception e) { return false; }
+        }
+    }
+
     public class UpdBridge {
         @JavascriptInterface
         public void reload() { runOnUiThread(() -> loadPage(currentPage)); }
@@ -312,6 +326,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new ImajBridge(), "PNImaj");
         web.addJavascriptInterface(new IncBridge(), "PNInc");
         web.addJavascriptInterface(new ApkBridge(), "PNApk");
+        web.addJavascriptInterface(new AppBridge(), "PNApp");
         pendingIncident = getIntent() == null ? null : getIntent().getStringExtra("incident");
         try { IncidentService.start(getApplicationContext()); } catch (Throwable ignored) {}
         showLastCrash();

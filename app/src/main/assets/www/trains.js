@@ -62,15 +62,18 @@
       '<p class="muted">Trains voyageurs seulement (pas de fret). Indicatif : ne remplace pas les procédures.</p>';
   }
   // Onglet rouge « 🚆 Trains » toujours là : horaires de toutes les gares, trains supprimés / en retard en premier.
+  // Onglet « Ma Gare SNCF » : ouvre l'appli officielle de la SNCF (tableau des départs, voies), sinon sa page Play Store.
+  const MAGARE = 'com.sncf.digitalfactory.AppliGares';
   function chipDraw(){
-    if(!fresh()){ chip.classList.remove('on'); return; }
-    let ko = 0, late = 0;
-    for(const g of T.gares || []) for(const d of upcoming(g)){ if(d.x === 'supprimé') ko++; else if(d.d >= 15) late++; }
-    chip.innerHTML = '<img src="train-logo.png" alt="" style="width:24px;height:24px;border-radius:50%;margin-left:-6px;flex:none">' + (ko || late ? (ko ? ko + ' supp.' : '') + (ko && late ? ' · ' : '') + (late ? late + ' ret.' : '') : 'Trains');
-    chip.style.background = ko ? '#e5261f' : late ? '#d9480f' : '#b3261e'; chip.style.color = '#fff';
+    chip.innerHTML = '<img src="train-logo.png" alt="" style="width:24px;height:24px;border-radius:50%;margin-left:-6px;flex:none">Ma Gare SNCF';
+    chip.style.background = '#b3261e'; chip.style.color = '#fff';
     chip.classList.add('on');
   }
   chip.onclick = () => {
+    try { if(window.PNApp && PNApp.open(MAGARE)) return; } catch(e){}
+    location.href = 'market://details?id=' + MAGARE;
+  };
+  const oldList = () => {
     const bad = [];
     for(const g of T.gares || []) for(const d of upcoming(g)) if(d.x === 'supprimé' || d.d >= 15) bad.push([g, d]);
     const list = (T.gares || []).filter(g => upcoming(g).length).sort((a, b) => (a.add ? 1 : 0) - (b.add ? 1 : 0) || a.n.localeCompare(b.n, 'fr'));
