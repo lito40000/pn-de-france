@@ -65,13 +65,29 @@
   // Onglet « Ma Gare SNCF » : ouvre l'appli officielle de la SNCF (tableau des départs, voies), sinon sa page Play Store.
   const MAGARE = 'com.sncf.digitalfactory.AppliGares';
   function chipDraw(){
-    chip.innerHTML = '<img src="train-logo.png" alt="" style="width:24px;height:24px;border-radius:50%;margin-left:-6px;flex:none">Ma Gare SNCF';
+    chip.innerHTML = '<img src="train-logo.png" alt="" style="width:24px;height:24px;border-radius:50%;margin-left:-6px;flex:none">Horaires gare';
     chip.style.background = '#b3261e'; chip.style.color = '#fff';
     chip.classList.add('on');
   }
+  // Horaires officiels de la gare (site SNCF Gares & Connexions, même contenu que Ma Gare SNCF : départs, arrivées, voies),
+  // ouverts directement dans l'appli. Choix de la gare ; la dernière choisie est proposée en premier.
+  const slug = n => n.replace(/^Gare (de |d'|du |des )?/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const gareUrl = n => 'https://www.garesetconnexions.sncf/fr/gares-services/' + slug(n) + '/horaires';
   chip.onclick = () => {
-    try { if(window.PNApp && PNApp.open(MAGARE)) return; } catch(e){}
-    location.href = 'market://details?id=' + MAGARE;
+    const names = new Map();
+    (T && T.gares || []).forEach(g => names.set(slug(g.n), g.n.replace(/^Gare (de |d'|du |des )?/i, '')));
+    if(typeof PN !== 'undefined') PN.forEach(p => { if(p.kind === 'poi' && /^GARE/i.test(p.title || '')){ const n = p.title.replace(/^GARE\s+(DE\s+|D'|DU\s+|DES\s+)?/i, '').toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase()); names.set(slug(n), n); } });
+    let last = ''; try { last = localStorage.getItem('magare.last') || ''; } catch(e){}
+    const list = [...names].sort((a, b) => (b[0] === last) - (a[0] === last) || a[1].localeCompare(b[1], 'fr'));
+    let m = document.getElementById('trM');
+    if(!m){ m = document.createElement('div'); m.id = 'trM'; m.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center'; document.body.appendChild(m); m.onclick = e => { if(e.target === m) m.remove(); }; }
+    m.innerHTML = '<div style="background:#141f29;color:#eef3f7;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:85vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));font:15px system-ui">' +
+      '<h3 style="margin:0 0 4px;display:flex;align-items:center;gap:8px"><img src="train-logo.png" alt="" style="width:30px;height:30px;border-radius:50%">Horaires en gare</h3>' +
+      '<p style="color:#8fa3b3;font-size:12px;margin:0 0 10px">Départs, arrivées et voies — site officiel SNCF Gares &amp; Connexions</p>' +
+      list.map(([k, n]) => '<button data-k="' + esc(k) + '" data-n="' + esc(n) + '" style="display:block;width:100%;text-align:left;margin:6px 0;padding:13px 14px;border-radius:12px;border:1px solid #2a3b49;background:' + (k === last ? '#3a1512' : '#0d1b26') + ';color:#eef3f7;font:700 16px system-ui">🚉 ' + esc(n) + '</button>').join('') +
+      '<button id="mgApp" style="width:100%;margin-top:10px;padding:12px;border-radius:14px;border:0;background:#2a3b49;color:#eef3f7;font:600 14px system-ui">Ouvrir l\'appli Ma Gare SNCF</button></div>';
+    m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { try { localStorage.setItem('magare.last', b.dataset.k); } catch(e){} m.remove(); location.href = gareUrl(b.dataset.n); });
+    document.getElementById('mgApp').onclick = () => { m.remove(); try { if(window.PNApp && PNApp.open(MAGARE)) return; } catch(e){} location.href = 'market://details?id=' + MAGARE; };
   };
   const oldList = () => {
     const bad = [];

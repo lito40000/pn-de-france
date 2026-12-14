@@ -437,6 +437,7 @@ public class MainActivity extends Activity {
             return false;
         }
         if (ImajnetActivity.isImajnet(uri)) { startActivity(ImajnetActivity.intent(this, uri.toString(), "", "")); return true; }
+        if (WebActivity.handles(uri)) { startActivity(WebActivity.intent(this, uri.toString(), "Horaires en gare")); return true; }
         Intent i = new Intent(Intent.ACTION_VIEW, uri);
         if ("google.navigation".equals(scheme)) i.setPackage("com.google.android.apps.maps");
         try {
