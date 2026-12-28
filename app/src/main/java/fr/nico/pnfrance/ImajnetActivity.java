@@ -43,6 +43,9 @@ public class ImajnetActivity extends Activity {
     private static double sLat = Double.NaN, sLon = Double.NaN;
     private static boolean sPendingRelocate = false;
     static final String HOME = "https://www.imajnet.net/fr/";
+    // Page gardée restée en erreur (ex. net::ERR_CACHE_MISS au retour sur la connexion) : on repart de zéro.
+    private static boolean sFailed = false;
+    private static long sLastRetry = 0;
 
     /** Crée (une seule fois) la page Imajnet, avec la connexion automatique branchée. */
     private static WebView ensureWeb(android.content.Context base) {
@@ -81,7 +84,20 @@ public class ImajnetActivity extends Activity {
             }
 
             @Override
-            public void onPageStarted(WebView view, String u, android.graphics.Bitmap icon) { autoLogin(app, view); }
+            public void onPageStarted(WebView view, String u, android.graphics.Bitmap icon) { sFailed = false; autoLogin(app, view); }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                if (!req.isForMainFrame()) return;
+                sFailed = true;
+                // Formulaire de connexion périmé : on recharge Imajnet (une fois par 15 s au plus, pour ne pas boucler).
+                long now = android.os.SystemClock.uptimeMillis();
+                boolean cacheMiss = String.valueOf(err.getDescription()).contains("ERR_CACHE_MISS");
+                if (cacheMiss && (sLastRetry == 0 || now - sLastRetry > 15000)) {
+                    sLastRetry = now;
+                    view.post(() -> view.loadUrl(HOME));
+                }
+            }
 
             @Override
             public void onPageFinished(WebView view, String u) {
@@ -176,6 +192,9 @@ public class ImajnetActivity extends Activity {
         final String start = Double.isNaN(sLat) ? url : startUrl(this, url);
         if (!reuse) {
             web.loadUrl(start);
+        } else if (sFailed) {
+            sFailed = false;
+            web.loadUrl(start);               // la page gardée était en erreur : on recharge
         } else if (web.getProgress() < 100) {
             sPendingRelocate = true;          // préchargement encore en cours : on ira au point à la fin du chargement
         } else {
@@ -391,7 +410,11 @@ public class ImajnetActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        // Pas de retour vers la page de connexion : elle a déjà été validée et s'afficherait en erreur.
+        android.webkit.WebBackForwardList h = web.copyBackForwardList();
+        int i = h.getCurrentIndex();
+        String prev = i > 0 ? h.getItemAtIndex(i - 1).getUrl() : null;
+        if (web.canGoBack() && prev != null && !prev.contains("sso.imajnet.net")) web.goBack();
         else super.onBackPressed();
     }
 
